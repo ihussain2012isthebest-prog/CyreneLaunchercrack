@@ -559,9 +559,28 @@ final class VersionStore {
 
     private void requirePresent(JsonObject library) throws IOException {
         if (!allowed(library.get("rules")) || !library.getAsJsonObject("downloads").has("artifact")) return;
-        Path file = libraries.resolve(confined(path(library)));
-        if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS))
-            throw new IOException("Shared library missing: " + library.get("name").getAsString());
+        JsonObject artifact = library.getAsJsonObject("downloads").getAsJsonObject("artifact");
+        Path relative = confined(artifact.get("path").getAsString());
+        Path file = libraries.resolve(relative);
+        String expectedSha1 = artifact.get("sha1").getAsString();
+        long expectedSize = artifact.get("size").getAsLong();
+        if (validLibrary(file, expectedSha1, expectedSize)) return;
+
+        // The package ships the audited launcher libraries inside the read-only JDK image.
+        // Minecraft installs use the writable shared library directory from runner.conf, so
+        // seed that directory from the packaged copy before declaring a dependency missing.
+        Path packaged = Path.of(LauncherConfig.DEFAULT_JAVA_HOME)
+                .resolve("lib/orbis/libraries").resolve(relative);
+        if (validLibrary(packaged, expectedSha1, expectedSize)) {
+            LauncherFiles.write(file, Files.readAllBytes(packaged), false);
+            return;
+        }
+        throw new IOException("Shared library missing: " + library.get("name").getAsString());
+    }
+
+    private static boolean validLibrary(Path file, String expectedSha1, long expectedSize) throws IOException {
+        if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) || Files.size(file) != expectedSize) return false;
+        return sha1(Files.readAllBytes(file)).equals(expectedSha1);
     }
 
     private static String path(JsonObject library) {
