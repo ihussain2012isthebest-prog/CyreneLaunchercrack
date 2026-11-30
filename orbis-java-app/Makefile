@@ -45,7 +45,7 @@ FORCE:
 # Compare content to track command-line settings without rebuilding on every make.
 $(BUILD)/settings: FORCE
 	@mkdir -p $(BUILD)
-	@printf '%s\n' '$(VERSION)|$(TITLE)|$(TITLE_ID)|$(CONTENT_ID)|$(PAID)|$(ATTRIBUTE)|$(ATTRIBUTE2)|$(SDK)|$(TOOLCHAIN)|$(BOOT_JDK)|$(JNI_HEADERS)|$(JNI_PLATFORM)|$(CC)|$(CXX)|$(LD)|$(FSELF)|$(PKGTOOL)|$(TARGET_FLAGS)|$(DOTNET)' > $@.tmp
+	@printf '%s\n' '$(VERSION)|$(TITLE)|$(TITLE_ID)|$(CONTENT_ID)|$(PAID)|$(ATTRIBUTE)|$(ATTRIBUTE2)|$(SDK)|$(TOOLCHAIN)|$(BOOT_JDK)|$(JNI_HEADERS)|$(JNI_PLATFORM)|$(CC)|$(CXX)|$(LD)|$(FSELF)|$(DOTNET) $(PKGTOOL)|$(TARGET_FLAGS)|$(DOTNET)' > $@.tmp
 	@sha256sum $(PROJECT_DIR)/Makefile >> $@.tmp
 	@cmp -s $@.tmp $@ && rm $@.tmp || mv $@.tmp $@
 $(BUILD)/classes.stamp: $(APP_SOURCES) $(BUILD)/settings
@@ -97,18 +97,18 @@ $(STAGE)/sce_sys/param.sfo: $(BUILD)/settings $(STAGE)/sce_sys/icon0.png
 		$(STAGE)/sce_module/libc.prx
 	cp $(TOOLCHAIN)/samples/hello_world/sce_module/libSceFios2.prx \
 		$(STAGE)/sce_module/libSceFios2.prx
-	$(PKGTOOL) sfo_new $@
-	$(PKGTOOL) sfo_setentry $@ APP_TYPE --type Integer --maxsize 4 --value 1
-	$(PKGTOOL) sfo_setentry $@ APP_VER --type Utf8 --maxsize 8 --value '$(VERSION)'
-	$(PKGTOOL) sfo_setentry $@ ATTRIBUTE --type Integer --maxsize 4 --value $$(($(ATTRIBUTE)))
-	$(PKGTOOL) sfo_setentry $@ ATTRIBUTE2 --type Integer --maxsize 4 --value $$(($(ATTRIBUTE2)))
-	$(PKGTOOL) sfo_setentry $@ CATEGORY --type Utf8 --maxsize 4 --value gd
-	$(PKGTOOL) sfo_setentry $@ CONTENT_ID --type Utf8 --maxsize 48 --value '$(CONTENT_ID)'
-	$(PKGTOOL) sfo_setentry $@ DOWNLOAD_DATA_SIZE --type Integer --maxsize 4 --value 0
-	$(PKGTOOL) sfo_setentry $@ SYSTEM_VER --type Integer --maxsize 4 --value 0
-	$(PKGTOOL) sfo_setentry $@ TITLE --type Utf8 --maxsize 128 --value '$(TITLE)'
-	$(PKGTOOL) sfo_setentry $@ TITLE_ID --type Utf8 --maxsize 12 --value '$(TITLE_ID)'
-	$(PKGTOOL) sfo_setentry $@ VERSION --type Utf8 --maxsize 8 --value '$(VERSION)'
+	$(DOTNET) $(PKGTOOL) sfo_new $@
+	$(DOTNET) $(PKGTOOL) sfo_setentry $@ APP_TYPE --type Integer --maxsize 4 --value 1
+	$(DOTNET) $(PKGTOOL) sfo_setentry $@ APP_VER --type Utf8 --maxsize 8 --value '$(VERSION)'
+	$(DOTNET) $(PKGTOOL) sfo_setentry $@ ATTRIBUTE --type Integer --maxsize 4 --value $$(($(ATTRIBUTE)))
+	$(DOTNET) $(PKGTOOL) sfo_setentry $@ ATTRIBUTE2 --type Integer --maxsize 4 --value $$(($(ATTRIBUTE2)))
+	$(DOTNET) $(PKGTOOL) sfo_setentry $@ CATEGORY --type Utf8 --maxsize 4 --value gd
+	$(DOTNET) $(PKGTOOL) sfo_setentry $@ CONTENT_ID --type Utf8 --maxsize 48 --value '$(CONTENT_ID)'
+	$(DOTNET) $(PKGTOOL) sfo_setentry $@ DOWNLOAD_DATA_SIZE --type Integer --maxsize 4 --value 0
+	$(DOTNET) $(PKGTOOL) sfo_setentry $@ SYSTEM_VER --type Integer --maxsize 4 --value 0
+	$(DOTNET) $(PKGTOOL) sfo_setentry $@ TITLE --type Utf8 --maxsize 128 --value '$(TITLE)'
+	$(DOTNET) $(PKGTOOL) sfo_setentry $@ TITLE_ID --type Utf8 --maxsize 12 --value '$(TITLE_ID)'
+	$(DOTNET) $(PKGTOOL) sfo_setentry $@ VERSION --type Utf8 --maxsize 8 --value '$(VERSION)'
 
 RELEASE_INPUTS := $(PROJECT_DIR)/tools/runtime-package-inputs.json
 RELEASE_LAUNCHER := $(PROJECT_DIR)/../graphics-probe/build/launcher-release/orbis-launcher.jar
@@ -125,8 +125,8 @@ $(STAGE)/package.gp4: runtime-stage $(PROJECT_DIR)/tools/make_gp4.py
 package: $(STAGE)/package.gp4
 	$(PYTHON) $(PROJECT_DIR)/tools/check_runner_package.py $(STAGE)
 	mkdir -p $(OUT)
-	$(PKGTOOL) pkg_build $< $(OUT)
-	$(PKGTOOL) pkg_validate --verbose $(OUT)/$(CONTENT_ID).pkg
+	$(DOTNET) $(PKGTOOL) pkg_build $< $(OUT)
+	$(DOTNET) $(PKGTOOL) pkg_validate --verbose $(OUT)/$(CONTENT_ID).pkg
 
 check:
 	cd $(PROJECT_DIR) && PYTHONDONTWRITEBYTECODE=1 $(PYTHON) tests/run_checks.py --sdk $(SDK) --toolchain $(TOOLCHAIN)
