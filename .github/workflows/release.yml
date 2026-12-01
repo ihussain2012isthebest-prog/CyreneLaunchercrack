@@ -73,6 +73,7 @@ jobs:
         run: |
           export BOOT_JDK="$BOOT_JDK17"
           export ORBIS_LWJGL_JARS="$GITHUB_WORKSPACE/orbis-launcher/graphics-probe/build/java-jars/3.2.2"
+          export ORBIS_LWJGL_333_JARS="$GITHUB_WORKSPACE/orbis-launcher/graphics-probe/build/java-jars/3.3.3"
           export ORBIS_GSON_JAR="$GITHUB_WORKSPACE/orbis-launcher/graphics-probe/build/downloads/runner-jars/gson-2.8.9.jar"
           python3 orbis-launcher/orbis-java-app/tests/test_lwjgl_metadata.py
           python3 orbis-launcher/graphics-probe/tests/test_launcher.py
