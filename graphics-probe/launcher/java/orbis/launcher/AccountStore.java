@@ -61,15 +61,12 @@ final class AccountStore {
     synchronized List<Account> list() { return List.copyOf(accounts); }
     /** Microsoft accounts are saved only after Minecraft ownership was confirmed (MicrosoftAuthClient). */
     synchronized boolean hasOwnedMinecraft() {
-        // for (Account account : accounts) {
-        //     if (!"microsoft".equals(account.kind())) continue;
-        //     try { credential(account.id()); return true; }
-        //     catch (IOException unavailable) { /* Expired or missing sign-in does not grant offline use. */ }
-        // }
-        // return false;
-
-        // Strip out account requirement
-        return true;
+        for (Account account : accounts) {
+            if (!"microsoft".equals(account.kind())) continue;
+            try { credential(account.id()); return true; }
+            catch (IOException unavailable) { /* Expired or missing sign-in does not grant offline use. */ }
+        }
+        return false;
     }
     synchronized Account get(String id) {
         return accounts.stream().filter(account -> account.id().equals(id)).findFirst().orElse(null);
