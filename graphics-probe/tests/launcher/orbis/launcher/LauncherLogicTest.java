@@ -90,9 +90,42 @@ public final class LauncherLogicTest {
         String v341 = "[{\"name\":\"org.lwjgl:lwjgl:3.4.1\"},{\"name\":\"org.lwjgl:lwjgl-glfw:3.4.1\"}]";
         check(VersionStore.declaresOnly(array(v341), VersionStore.CURRENT_LWJGL) && !VersionStore.upgradesToOwnLwjgl(array(v341)),
                 "26.1-shaped libraries keep LWJGL 3.4.1");
+        String v341Patched = "[{\"name\":\"org.lwjgl:lwjgl:3.4.1\"},"
+                + "{\"name\":\"org.lwjgl:lwjgl-freetype:3.4.1-mojang-2.15.0.3\"},"
+                + "{\"name\":\"org.lwjgl:lwjgl-glfw:3.4.1\"}]";
+        check(VersionStore.declaresOnly(array(v341), VersionStore.CURRENT_LWJGL)
+                        && VersionStore.declaresOnly(array(v341Patched), VersionStore.CURRENT_LWJGL)
+                        && !VersionStore.declaresOnly(array(v341Patched.replace("3.4.1-mojang-2.15.0.3",
+                                "3.4.1-mojang-2.15.0.2")), VersionStore.CURRENT_LWJGL),
+                "26.1/26.2 keep only the known Mojang-patched 3.4.1 FreeType variant");
         String v343 = "[{\"name\":\"org.lwjgl:lwjgl:3.4.3\"},{\"name\":\"org.lwjgl:lwjgl-sdl:3.4.3\"}]";
-        check(VersionStore.declaresOnly(array(v343), VersionStore.SDL_LWJGL) && !VersionStore.upgradesToOwnLwjgl(array(v343)),
-                "26.3-shaped libraries keep LWJGL 3.4.3");
+        String v343Patched = "[{\"name\":\"org.lwjgl:lwjgl:3.4.3\"},"
+                + "{\"name\":\"org.lwjgl:lwjgl-sdl:3.4.3\"},"
+                + "{\"name\":\"org.lwjgl:lwjgl-freetype:3.4.3-mojang-2.15.0\"}]";
+        check(VersionStore.declaresOnly(array(v343), VersionStore.SDL_LWJGL)
+                        && VersionStore.declaresOnly(array(v343Patched), VersionStore.SDL_LWJGL)
+                        && !VersionStore.declaresOnly(array(v343Patched.replace("3.4.3-mojang-2.15.0",
+                                "3.4.3-mojang-2.15.1")), VersionStore.SDL_LWJGL)
+                        && !VersionStore.upgradesToOwnLwjgl(array(v343Patched)),
+                "26.3 keeps the exact Mojang-patched 3.4.3 FreeType variant");
+        check(VersionStore.mojangLwjglRelease("26.1").equals("3.4.1")
+                        && VersionStore.mojangLwjglRelease("26.1.2").equals("3.4.1")
+                        && VersionStore.mojangLwjglRelease("26.2").equals("3.4.1")
+                        && VersionStore.mojangLwjglRelease("26.3").equals("3.4.3")
+                        && VersionStore.mojangLwjglRelease("26.4") == null,
+                "Mojang LWJGL migration is limited to 26.1 through 26.3");
+        com.google.gson.JsonArray oldProfile = array("[{\"name\":\"com.mojang:before:1\"},"
+                + "{\"name\":\"org.lwjgl:lwjgl:3.2.2\"},"
+                + "{\"name\":\"com.mojang:after:1\"}]");
+        com.google.gson.JsonArray newProfile = array("[{\"name\":\"org.lwjgl:lwjgl:3.4.3\"},"
+                + "{\"name\":\"org.lwjgl:lwjgl-sdl:3.4.3\"},"
+                + "{\"name\":\"org.lwjgl:lwjgl-freetype:3.4.3-mojang-2.15.0\"}]");
+        com.google.gson.JsonArray migrated = VersionStore.replaceLwjglLibraries(oldProfile, newProfile);
+        check(migrated.size() == 5
+                        && migrated.get(0).getAsJsonObject().get("name").getAsString().equals("com.mojang:before:1")
+                        && migrated.get(1).getAsJsonObject().get("name").getAsString().equals("org.lwjgl:lwjgl:3.4.3")
+                        && migrated.get(4).getAsJsonObject().get("name").getAsString().equals("com.mojang:after:1"),
+                "LWJGL migration replaces only LWJGL entries and preserves all other libraries");
         check(VersionStore.requiredJava("1.21.1") == 21 && VersionStore.requiredJava("1.20.5") == 21
                 && VersionStore.requiredJava("1.20.4") == 17 && VersionStore.requiredJava("1.16.5") == 8,
                 "required Java for records without one");
