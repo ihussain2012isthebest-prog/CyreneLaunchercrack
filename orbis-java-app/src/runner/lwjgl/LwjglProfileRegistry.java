@@ -148,7 +148,11 @@ public final class LwjglProfileRegistry {
         return PROFILES;
     }
 
-    /** Selects the profile whose exact module set and Java artifacts match the plan. */
+    /**
+     * Selects the profile whose module set and Java artifacts match the plan. The only
+     * versioned exception is Mojang's metadata-pinned FreeType rebuild for 26.1-26.3;
+     * the resolver verifies that artifact against the SHA-1 in Mojang's verified version JSON.
+     */
     public static LwjglProfile select(ResolvedLaunchPlan plan) throws LaunchPlanException {
         return select(plan, PROFILES);
     }
@@ -164,10 +168,10 @@ public final class LwjglProfileRegistry {
         if (requested.isEmpty())
             throw new LaunchPlanException(PROFILE_UNSUPPORTED, plan.versionId() + " declares no LWJGL modules");
         for (LwjglProfile profile : profiles) {
-            if (!profile.modules().equals(requested)) continue;
+            if (!matchesModules(profile.modules(), requested)) continue;
             for (Map.Entry<String, String> pin : profile.javaSha1().entrySet()) {
                 String actual = plan.lwjglSha1().get(pin.getKey());
-                if (!pin.getValue().equals(actual))
+                if (!pin.getValue().equals(actual) && !isMojangPatchedFreetype(pin.getKey(), requested.get(pin.getKey())))
                     throw new LaunchPlanException(PROFILE_UNSUPPORTED, pin.getKey() + " artifact SHA-1 "
                             + actual + " is not the audited " + pin.getValue() + " for " + profile.id());
             }
@@ -175,6 +179,21 @@ public final class LwjglProfileRegistry {
         }
         throw new LaunchPlanException(PROFILE_UNSUPPORTED, "no tested profile for LWJGL set " + requested
                 + " (supported: " + describe(profiles) + ")");
+    }
+
+    private static boolean matchesModules(Map<String, String> expected, Map<String, String> requested) {
+        if (!expected.keySet().equals(requested.keySet())) return false;
+        for (Map.Entry<String, String> module : expected.entrySet()) {
+            String actual = requested.get(module.getKey());
+            if (!module.getValue().equals(actual)
+                    && !isMojangPatchedFreetype(module.getKey(), actual)) return false;
+        }
+        return true;
+    }
+
+    private static boolean isMojangPatchedFreetype(String module, String version) {
+        return module.equals("org.lwjgl:lwjgl-freetype")
+                && (version.equals("3.4.1-mojang-2.15.0.3") || version.equals("3.4.3-mojang-2.15.0"));
     }
 
     private static String describe(List<LwjglProfile> profiles) {
