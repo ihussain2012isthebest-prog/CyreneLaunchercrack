@@ -30,8 +30,9 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         (Path(tmp) / 'orbis/launcher').mkdir(parents=True)
         (Path(tmp) / 'orbis/launcher/orbis-compat.jar').write_bytes((ROOT / 'build/launcher/orbis-compat.jar').read_bytes())
+        sourcepath = os.pathsep.join((str(ROOT / 'lwjgl/java'), str(ROOT.parent / 'orbis-java-app/src')))
         subprocess.run([str(JDK / 'javac'), '--release', '17', '-Xlint:all', '-Werror', '-encoding', 'UTF-8',
-                        '-cp', classpath, '-sourcepath', str(ROOT / 'lwjgl/java'), '-implicit:class',
+                        '-cp', classpath, '-sourcepath', sourcepath, '-implicit:class',
                         '-d', tmp, *map(str, sources)], check=True)
         subprocess.run([str(JDK / 'java'), '-cp', f'{tmp}:{classpath}', 'orbis.launcher.LauncherLogicTest',
                         *sys.argv[1:]], check=True)
