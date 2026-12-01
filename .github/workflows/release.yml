@@ -70,12 +70,10 @@ jobs:
       - name: Install libraries, build launcher and desktop support
         run: orbis-launcher/orbis assets --jobs 4 --from "$GITHUB_WORKSPACE/incoming/libraries"
       - name: Test LWJGL metadata, profiles and launcher migration
-        env:
-          BOOT_JDK: ${{ env.BOOT_JDK17 }}
-          BOOT_JDK25: ${{ env.BOOT_JDK25 }}
-          ORBIS_LWJGL_JARS: ${{ github.workspace }}/orbis-launcher/graphics-probe/build/java-jars/3.2.2
-          ORBIS_GSON_JAR: ${{ github.workspace }}/orbis-launcher/graphics-probe/build/downloads/runner-jars/gson-2.8.9.jar
         run: |
+          export BOOT_JDK="$BOOT_JDK17"
+          export ORBIS_LWJGL_JARS="$GITHUB_WORKSPACE/orbis-launcher/graphics-probe/build/java-jars/3.2.2"
+          export ORBIS_GSON_JAR="$GITHUB_WORKSPACE/orbis-launcher/graphics-probe/build/downloads/runner-jars/gson-2.8.9.jar"
           python3 orbis-launcher/orbis-java-app/tests/test_lwjgl_metadata.py
           python3 orbis-launcher/graphics-probe/tests/test_launcher.py
       - name: Archive audited assets
