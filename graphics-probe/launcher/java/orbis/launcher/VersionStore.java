@@ -44,9 +44,10 @@ import com.google.gson.JsonParser;
  * 3.4's glfwGetPlatform, which the adapter provides, so their LWJGL is replaced by the installed
  * 1.18.2 entries. 1.19 to 1.20.4 declare LWJGL 3.3.1 or 3.3.2 and run on Mojang's 3.3.3 set (1.20.5's,
  * with lwjgl-freetype): Sodium 0.5 refuses anything older than 3.3.1, and 3.3.3 only adds to them.
- * 1.20.5 and newer declare LWJGL 3.3.3 and need Java 21; they keep their own LWJGL Java artifacts.
- * The runner's 3.3.3 profile pairs that set with Orbis natives; the Linux natives are skipped. An older gson (the launcher boots on each version's class path and needs
- * 2.8.6+) is replaced by the installed 1.18.2 entry.
+ * 1.20.5 to 1.21.11 retain LWJGL 3.3.3, 26.1 and 26.2 retain 3.4.1, and 26.3 retains 3.4.3.
+ * The runner pairs each exact module set with its audited Orbis adapter and natives. Mojang's
+ * version-tagged FreeType security updates are kept as part of those Java-library sets. An older
+ * gson (the launcher boots on each version's class path and needs 2.8.6+) is replaced by 1.18.2's.
  */
 final class VersionStore {
     enum Loader {
@@ -601,16 +602,109 @@ final class VersionStore {
     // ------------------------------------------------------------------ helpers
 
     /** Mojang semantics for library rules on a Linux-like x86_64 system: last matching rule wins. */
-    /** The version declares LWJGL only at this release (every org.lwjgl:module:version entry). */
+    /** The version declares one supported LWJGL release; Mojang's patched FreeType retains that base release. */
     static boolean declaresOnly(JsonArray libraries, String release) {
         boolean any = false;
         for (JsonElement element : libraries) {
             String[] p = element.getAsJsonObject().get("name").getAsString().split(":");
             if (p.length != 3 || !p[0].equals("org.lwjgl")) continue;
-            if (!p[2].equals(release)) return false;
+            if (!p[2].equals(release) && !isMojangPatchedFreetype(p[1], p[2], release)) return false;
             any = true;
         }
         return any;
+    }
+
+    /** Only the two exact Mojang security-update coordinates are treated as their LWJGL base versions. */
+    static boolean isMojangPatchedFreetype(String module, String declared, String release) {
+        if (!module.equals("lwjgl-freetype")) return false;
+        return (release.equals(CURRENT_LWJGL) && declared.equals("3.4.1-mojang-2.15.0.3"))
+                || (release.equals(SDL_LWJGL) && declared.equals("3.4.3-mojang-2.15.0"));
+    }
+
+    /** The LWJGL profile expected for Mojang's 26.x releases on Java 25. */
+    static String mojangLwjglRelease(String minecraft) {
+        int[] version = parts(minecraft);
+        if (compare(version, new int[] {26, 1}) >= 0 && compare(version, new int[] {26, 3}) < 0)
+            return CURRENT_LWJGL;
+        if (compare(version, new int[] {26, 3}) >= 0 && compare(version, new int[] {26, 4}) < 0)
+            return SDL_LWJGL;
+        return null;
+    }
+
+    private static boolean hasMojangPatchedFreetype(JsonArray libraries, String release) {
+        if (!declaresOnly(libraries, release)) return false;
+        for (JsonElement element : libraries) {
+            String[] p = element.getAsJsonObject().get("name").getAsString().split(":");
+            if (p.length == 3 && p[0].equals("org.lwjgl")
+                    && isMojangPatchedFreetype(p[1], p[2], release)) return true;
+        }
+        return false;
+    }
+
+    /** Return only the platform-selected Java artifacts from Mojang's current version metadata. */
+    private JsonArray currentMojangLwjglLibraries(String minecraft, String release) throws IOException {
+        JsonObject manifest = json(fetch(MANIFEST_URL, MAX_JSON));
+        JsonObject metadata = null;
+        for (JsonElement element : manifest.getAsJsonArray("versions")) {
+            JsonObject entry = element.getAsJsonObject();
+            if (minecraft.equals(entry.get("id").getAsString())
+                    && "release".equals(entry.get("type").getAsString())) {
+                metadata = json(verified(entry.get("url").getAsString(), entry.get("sha1").getAsString(), -1, MAX_JSON));
+                break;
+            }
+        }
+        if (metadata == null) throw new IOException("Mojang metadata for Minecraft " + minecraft + " was not found");
+
+        JsonArray selected = new JsonArray();
+        for (JsonElement element : metadata.getAsJsonArray("libraries")) {
+            JsonObject library = element.getAsJsonObject();
+            String name = library.get("name").getAsString();
+            if (!name.startsWith("org.lwjgl:") || !allowed(library.get("rules"))) continue;
+            String[] coordinate = name.split(":");
+            if (coordinate.length < 3 || coordinate.length > 4)
+                throw new IOException("Unsupported LWJGL coordinate in Mojang metadata: " + name);
+            if (coordinate.length == 4 && coordinate[3].startsWith("natives-")) continue;
+            JsonObject downloads = library.getAsJsonObject("downloads");
+            if (downloads == null || !downloads.has("artifact"))
+                throw new IOException("Mojang LWJGL artifact is missing: " + name);
+            ensureArtifact(library);
+            selected.add(library.deepCopy());
+        }
+        if (!declaresOnly(selected, release))
+            throw new IOException("Mojang's Minecraft " + minecraft + " LWJGL metadata does not match " + release);
+        return selected;
+    }
+
+    /** Names are compared as full coordinates so a patched FreeType version or an unsafe core is not mistaken for an older entry. */
+    private static Set<String> lwjglCoordinates(JsonArray libraries) {
+        Set<String> coordinates = new LinkedHashSet<>();
+        for (JsonElement element : libraries) {
+            String name = element.getAsJsonObject().get("name").getAsString();
+            if (!name.startsWith("org.lwjgl:")) continue;
+            String[] coordinate = name.split(":");
+            if (coordinate.length == 4 && coordinate[3].startsWith("natives-")) continue;
+            coordinates.add(name);
+        }
+        return coordinates;
+    }
+
+    /** Replaces only LWJGL declarations, retaining loader and all other library entries in order. */
+    static JsonArray replaceLwjglLibraries(JsonArray current, JsonArray replacement) throws IOException {
+        JsonArray updated = new JsonArray();
+        boolean inserted = false;
+        for (JsonElement element : current) {
+            JsonObject library = element.getAsJsonObject();
+            if (library.get("name").getAsString().startsWith("org.lwjgl:")) {
+                if (!inserted) {
+                    for (JsonElement next : replacement) updated.add(next.deepCopy());
+                    inserted = true;
+                }
+            } else {
+                updated.add(element.deepCopy());
+            }
+        }
+        if (!inserted) throw new IOException("Minecraft profile declares no LWJGL");
+        return updated;
     }
 
     /** The version declares LWJGL 3.3.x before 3.3.3 (1.19 to 1.20.4), which runs on the 3.3.3 set. */
@@ -641,7 +735,13 @@ final class VersionStore {
      * True when a profile changed.
      */
     boolean upgradeLwjgl(Installed version) throws IOException {
-        if (!runsUpgradedLwjgl(version.minecraft())) return false;
+        if (runsUpgradedLwjgl(version.minecraft())) return upgradeToOwnLwjgl(version);
+        String release = mojangLwjglRelease(version.minecraft());
+        return release != null && upgradeToMojangLwjgl(version, release);
+    }
+
+    /** Keeps the existing 1.19 to 1.20.4 Sodium-compatible 3.3.3 migration unchanged. */
+    private boolean upgradeToOwnLwjgl(Installed version) throws IOException {
         boolean changed = false;
         for (Path profile : List.of(version.gameProfile(), version.bootProfile())) {
             JsonObject json = json(LauncherFiles.read(profile, MAX_JSON));
@@ -662,6 +762,36 @@ final class VersionStore {
             }
             if (!added) throw new IOException("Minecraft " + version.minecraft() + " declares no LWJGL");
             json.add("libraries", updated);
+            LauncherFiles.write(profile, bytes(json), false);
+            changed = true;
+        }
+        return changed;
+    }
+
+    /**
+     * Repairs existing 26.x installs using the current, SHA-1-verified Mojang version metadata.
+     * This replaces only org.lwjgl entries; Fabric/Quilt libraries and the user's mods stay intact.
+     */
+    private boolean upgradeToMojangLwjgl(Installed version, String release) throws IOException {
+        List<Path> profiles = List.of(version.gameProfile(), version.bootProfile());
+        boolean alreadyPatched = true;
+        for (Path profile : profiles) {
+            JsonObject json = json(LauncherFiles.read(profile, MAX_JSON));
+            if (!hasMojangPatchedFreetype(json.getAsJsonArray("libraries"), release)) {
+                alreadyPatched = false;
+                break;
+            }
+        }
+        if (alreadyPatched) return false;
+
+        JsonArray replacement = currentMojangLwjglLibraries(version.minecraft(), release);
+        Set<String> replacementCoordinates = lwjglCoordinates(replacement);
+        boolean changed = false;
+        for (Path profile : profiles) {
+            JsonObject json = json(LauncherFiles.read(profile, MAX_JSON));
+            JsonArray current = json.getAsJsonArray("libraries");
+            if (lwjglCoordinates(current).equals(replacementCoordinates)) continue;
+            json.add("libraries", replaceLwjglLibraries(current, replacement));
             LauncherFiles.write(profile, bytes(json), false);
             changed = true;
         }
