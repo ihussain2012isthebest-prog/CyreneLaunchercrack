@@ -46,7 +46,7 @@ final class LaunchPreparation {
             throw new IOException("Install and select a Minecraft version before playing");
         if (version != null) config.versions.verifyLoader(version);
         if (version != null && config.versions.upgradeLwjgl(version))
-            System.out.println("launcher: Minecraft " + version.minecraft() + " now runs on LWJGL 3.3.3");
+            System.out.println("launcher: Minecraft " + version.minecraft() + " LWJGL profile updated from Mojang metadata");
         try {
             ConsoleModSettings.apply(instance.gameDir());
             if (version != null) ConsoleModSettings.applyLoader(instance.gameDir(),version.loader());
