@@ -36,6 +36,16 @@ public final class LwjglProfileRegistryTest {
         equal("minecraft-26.1-lwjgl-3.4.1-orbis-v1", current.id(), "3.4.1 profile id");
         equal(8, current.modules().size(), "26.1: eight exact coordinates");
         equal(current, LwjglProfileRegistry.select(plan(current.modules(), current.javaSha1())), "3.4.1 set selected");
+        Map<String, String> patched341 = new TreeMap<>(current.modules());
+        patched341.put("org.lwjgl:lwjgl-freetype", "3.4.1-mojang-2.15.0.3");
+        Map<String, String> patched341Sha1 = new TreeMap<>(current.javaSha1());
+        patched341Sha1.put("org.lwjgl:lwjgl-freetype", "f".repeat(40));
+        equal(current, LwjglProfileRegistry.select(plan(patched341, patched341Sha1)),
+                "26.1/26.2 accept only Mojang's patched FreeType coordinate; metadata SHA is still verified");
+        Map<String, String> unknownPatched341 = new TreeMap<>(patched341);
+        unknownPatched341.put("org.lwjgl:lwjgl-freetype", "3.4.1-mojang-2.15.0.2");
+        fails(PROFILE_UNSUPPORTED, "unknown 3.4.1 FreeType rebuild",
+                () -> LwjglProfileRegistry.select(plan(unknownPatched341, patched341Sha1)));
         Map<String, String> withVulkan = new TreeMap<>(current.modules());
         withVulkan.put("org.lwjgl:lwjgl-vulkan", "3.4.1");
         fails(PROFILE_UNSUPPORTED, "26.2's set (vulkan, shaderc, spvc) is not 26.1's",
@@ -48,6 +58,16 @@ public final class LwjglProfileRegistryTest {
         equal(11, sdl.modules().size(), "26.3: eleven modules, SDL in place of GLFW and no tinyfd");
         equal(false, sdl.modules().containsKey("org.lwjgl:lwjgl-glfw"), "26.3 has no GLFW");
         equal(sdl, LwjglProfileRegistry.select(plan(sdl.modules(), sdl.javaSha1())), "26.3 set selected");
+        Map<String, String> patched343 = new TreeMap<>(sdl.modules());
+        patched343.put("org.lwjgl:lwjgl-freetype", "3.4.3-mojang-2.15.0");
+        Map<String, String> patched343Sha1 = new TreeMap<>(sdl.javaSha1());
+        patched343Sha1.put("org.lwjgl:lwjgl-freetype", "e".repeat(40));
+        equal(sdl, LwjglProfileRegistry.select(plan(patched343, patched343Sha1)),
+                "26.3 accepts Mojang's patched FreeType coordinate");
+        Map<String, String> unknownPatched343 = new TreeMap<>(patched343);
+        unknownPatched343.put("org.lwjgl:lwjgl-freetype", "3.4.3-mojang-2.15.1");
+        fails(PROFILE_UNSUPPORTED, "unknown 3.4.3 FreeType rebuild",
+                () -> LwjglProfileRegistry.select(plan(unknownPatched343, patched343Sha1)));
 
         equal(AUDITED, LwjglProfileRegistry.select(plan(AUDITED.modules(), AUDITED.javaSha1())), "exact set selected");
 
