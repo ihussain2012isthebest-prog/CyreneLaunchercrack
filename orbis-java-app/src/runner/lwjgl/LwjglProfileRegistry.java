@@ -171,7 +171,7 @@ public final class LwjglProfileRegistry {
             if (!matchesModules(profile.modules(), requested)) continue;
             for (Map.Entry<String, String> pin : profile.javaSha1().entrySet()) {
                 String actual = plan.lwjglSha1().get(pin.getKey());
-                if (!pin.getValue().equals(actual) && !isMojangPatchedFreetype(pin.getKey(), requested.get(pin.getKey())))
+                if (!pin.getValue().equals(actual) && !isMojangPatchedFreetype(pin.getKey(), requested.get(pin.getKey()), pin.getValue()))
                     throw new LaunchPlanException(PROFILE_UNSUPPORTED, pin.getKey() + " artifact SHA-1 "
                             + actual + " is not the audited " + pin.getValue() + " for " + profile.id());
             }
@@ -186,14 +186,15 @@ public final class LwjglProfileRegistry {
         for (Map.Entry<String, String> module : expected.entrySet()) {
             String actual = requested.get(module.getKey());
             if (!module.getValue().equals(actual)
-                    && !isMojangPatchedFreetype(module.getKey(), actual)) return false;
+                    && !isMojangPatchedFreetype(module.getKey(), actual, module.getValue())) return false;
         }
         return true;
     }
 
-    private static boolean isMojangPatchedFreetype(String module, String version) {
+    private static boolean isMojangPatchedFreetype(String module, String version, String expectedBaseVersion) {
         return module.equals("org.lwjgl:lwjgl-freetype")
-                && (version.equals("3.4.1-mojang-2.15.0.3") || version.equals("3.4.3-mojang-2.15.0"));
+                && ((expectedBaseVersion.equals("3.4.1") && version.equals("3.4.1-mojang-2.15.0.3"))
+                    || (expectedBaseVersion.equals("3.4.3") && version.equals("3.4.3-mojang-2.15.0")));
     }
 
     private static String describe(List<LwjglProfile> profiles) {
