@@ -171,7 +171,7 @@ public final class LwjglProfileRegistry {
             if (!matchesModules(profile.modules(), requested)) continue;
             for (Map.Entry<String, String> pin : profile.javaSha1().entrySet()) {
                 String actual = plan.lwjglSha1().get(pin.getKey());
-                if (!pin.getValue().equals(actual) && !isMojangPatchedFreetype(pin.getKey(), requested.get(pin.getKey()), pin.getValue()))
+                if (!pin.getValue().equals(actual) && !isMojangPatchedFreetype(pin.getKey(), requested.get(pin.getKey()), profile.modules().get(pin.getKey())))
                     throw new LaunchPlanException(PROFILE_UNSUPPORTED, pin.getKey() + " artifact SHA-1 "
                             + actual + " is not the audited " + pin.getValue() + " for " + profile.id());
             }
