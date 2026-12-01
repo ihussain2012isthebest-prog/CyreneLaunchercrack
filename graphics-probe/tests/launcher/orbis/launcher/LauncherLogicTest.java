@@ -54,7 +54,7 @@ public final class LauncherLogicTest {
     // ------------------------------------------------------------------ versions
 
     /** 1.20.5+ keep their LWJGL 3.3.3; older releases (and any mixture) take the installed 3.2.2 set. */
-    private static void lwjglSelection() {
+    private static void lwjglSelection() throws IOException {
         String modern = "[{\"name\":\"org.lwjgl:lwjgl:3.3.3\"},{\"name\":\"org.lwjgl:lwjgl:3.3.3:natives-linux\"},"
                 + "{\"name\":\"org.lwjgl:lwjgl-freetype:3.3.3\"},{\"name\":\"com.mojang:brigadier:1.3.10\"}]";
         String old = "[{\"name\":\"org.lwjgl:lwjgl:3.3.2\"},{\"name\":\"org.lwjgl:lwjgl-glfw:3.3.2\"}]";
