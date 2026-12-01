@@ -46,6 +46,10 @@ public final class LwjglProfileRegistryTest {
         unknownPatched341.put("org.lwjgl:lwjgl-freetype", "3.4.1-mojang-2.15.0.2");
         fails(PROFILE_UNSUPPORTED, "unknown 3.4.1 FreeType rebuild",
                 () -> LwjglProfileRegistry.select(plan(unknownPatched341, patched341Sha1)));
+        Map<String, String> wrongBase341 = new TreeMap<>(modern.modules());
+        wrongBase341.put("org.lwjgl:lwjgl-freetype", "3.4.1-mojang-2.15.0.3");
+        fails(PROFILE_UNSUPPORTED, "3.4.1 FreeType cannot be mixed into the 3.3.3 profile",
+                () -> LwjglProfileRegistry.select(plan(wrongBase341, modern.javaSha1())));
         Map<String, String> withVulkan = new TreeMap<>(current.modules());
         withVulkan.put("org.lwjgl:lwjgl-vulkan", "3.4.1");
         fails(PROFILE_UNSUPPORTED, "26.2's set (vulkan, shaderc, spvc) is not 26.1's",
