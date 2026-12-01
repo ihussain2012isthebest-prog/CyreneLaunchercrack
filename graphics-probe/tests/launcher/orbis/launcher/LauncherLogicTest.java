@@ -158,7 +158,8 @@ public final class LauncherLogicTest {
      * place; other entries keep their order. Needs the official 3.3.3 JARs (ORBIS_LWJGL_JARS) to stay offline.
      */
     private static void lwjglUpgrade() throws IOException {
-        String jars = System.getenv("ORBIS_LWJGL_JARS");
+        String jars = System.getenv("ORBIS_LWJGL_333_JARS");
+        if (jars == null || jars.isBlank()) jars = System.getenv("ORBIS_LWJGL_JARS");
         Path root = Files.createTempDirectory("lwjgl-upgrade");
         Path libraries = Files.createDirectories(root.resolve("libraries"));
         VersionStore store = new VersionStore(root.resolve("home"), libraries, root.resolve("assets"), root.resolve("x.json"),
