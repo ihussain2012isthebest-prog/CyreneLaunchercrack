@@ -64,7 +64,7 @@
       "button": "controlify:button/dpad_left"
     },
     "controlify:show_player_list": {
-      "button": "controlify:button/back"
+      "button": "controlify:button/touchpad_1"
     },
     "controlify:pause": {
       "button": "controlify:button/start"
