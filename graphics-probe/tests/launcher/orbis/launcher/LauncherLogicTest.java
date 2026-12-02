@@ -1097,17 +1097,21 @@ public final class LauncherLogicTest {
         TestScreen screen = new TestScreen(config, new HeadlessRenderer(), modrinth,
                 new FakeInstaller(modrinth, game, random), random, packs);
 
-        if (seed % 2 == 0) {
-            screen.apply("", List.of(Input.Action.NEXT_SECTION, Input.Action.DOWN, Input.Action.DOWN, Input.Action.CONFIRM));
-            screen.apply("LocalPlayer", List.of(Input.Action.CONFIRM));
-            AccountStore saved = new AccountStore(config.home, config.runnerRoot);
-            check(saved.defaultAccount() != null && saved.defaultAccount().kind().equals("offline")
-                    && saved.defaultAccount().username().equals("LocalPlayer"), "account screen creates and selects an offline profile");
-            screen.apply("", List.of(Input.Action.ALT2));
-            screen.apply("", List.of(Input.Action.RIGHT, Input.Action.CONFIRM));
-            check(new AccountStore(config.home, config.runnerRoot).list().size() == 1, "account screen removes an offline profile");
-            screen.apply("", List.of(Input.Action.BACK));
-        }
+        // The offline action must be available with or without a saved Microsoft account.
+        screen.apply("", List.of(Input.Action.NEXT_SECTION));
+        screen.apply("", seed % 2 == 0
+                ? List.of(Input.Action.DOWN, Input.Action.DOWN, Input.Action.CONFIRM)
+                : List.of(Input.Action.DOWN, Input.Action.CONFIRM));
+        screen.apply("LocalPlayer", List.of(Input.Action.CONFIRM));
+        AccountStore saved = new AccountStore(config.home, config.runnerRoot);
+        check(saved.defaultAccount() != null && saved.defaultAccount().kind().equals("offline")
+                && saved.defaultAccount().username().equals("LocalPlayer"),
+                "account screen creates and selects an offline profile without requiring Microsoft");
+        screen.apply("", List.of(Input.Action.ALT2));
+        screen.apply("", List.of(Input.Action.RIGHT, Input.Action.CONFIRM));
+        check(new AccountStore(config.home, config.runnerRoot).list().size() == (seed % 2 == 0 ? 1 : 0),
+                "account screen removes only the offline profile and preserves any Microsoft account");
+        screen.apply("", List.of(Input.Action.BACK));
 
         java.io.ByteArrayOutputStream packBytes = new java.io.ByteArrayOutputStream();
         try (java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(packBytes)) {
