@@ -719,7 +719,7 @@ class LauncherScreen {
             case VERSIONS -> 1 + catalog.size();
             case SETTINGS -> SETTINGS_ROWS;
             case CREATE -> 2;
-            case ACCOUNTS -> accountList().size() + (offlineAvailable() ? 2 : 1);
+            case ACCOUNTS -> accountList().size() + 2;
             case MODS -> 1 + mods.size();
             case BROWSE -> browseRows();
             case PROJECT -> 1;
@@ -748,7 +748,7 @@ class LauncherScreen {
                 List<AccountStore.Account> list = accountList();
                 if (selected < list.size()) makeDefault(list.get(selected));
                 else if (selected == list.size()) startMicrosoftLogin();
-                else if (offlineAvailable()) beginEdit(Field.OFFLINE_NAME, source);
+                else if (selected == list.size() + 1) beginEdit(Field.OFFLINE_NAME, source);
             }
             case SETTINGS -> {
                 switch (selected) {
@@ -1182,9 +1182,6 @@ class LauncherScreen {
     protected SkinFaces.Source skinSource() {
         return VersionStore::fetch;
     }
-
-    /** Offline profiles are local identities and never require Microsoft authentication. */
-    private boolean offlineAvailable() { return true; }
 
     private boolean isOfflineAccount(String id) {
         return accountList().stream().anyMatch(a -> a.id().equals(id) && "offline".equals(a.kind()));
@@ -2388,10 +2385,8 @@ class LauncherScreen {
         }
         rows.add("Add Microsoft account");
         colors.add(ACCENT_HI);
-        if (offlineAvailable()) {
-            rows.add("Add offline account");
-            colors.add(ACCENT_HI);
-        }
+        rows.add("Add offline account");
+        colors.add(ACCENT_HI);
         list(rows, colors, 120 * s, 280 * s, 1680 * s, 12);
     }
 
