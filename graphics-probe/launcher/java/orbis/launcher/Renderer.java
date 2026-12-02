@@ -39,10 +39,13 @@ class Renderer {
     private float fontQuadSize = 8, fontOffsetX, fontOffsetY;
     /** Where capitals start below a text's y, and how tall they are, in font units (times scale for pixels). */
     private float capTop = 0, capHeight = 7;
-    private final FloatBuffer vertices = MemoryUtil.memAllocFloat(6 * 8 * 4096);
+    // Allocate only when the real GL renderer is initialized. Headless launcher tests
+    // subclass Renderer and must not load LWJGL natives just to construct the test double.
+    private FloatBuffer vertices;
     private int vertexCount, boundTexture = -1;
 
     void setUp() throws IOException {
+        vertices = MemoryUtil.memAllocFloat(6 * 8 * 4096);
         String vertex = "#version 150\nin vec2 pos; in vec2 uv; in vec4 color; uniform vec2 screen;\n"
                 + "out vec2 vUv; out vec4 vColor;\n"
                 + "void main() { vUv = uv; vColor = color; gl_Position = vec4(pos.x / screen.x * 2.0 - 1.0,"
