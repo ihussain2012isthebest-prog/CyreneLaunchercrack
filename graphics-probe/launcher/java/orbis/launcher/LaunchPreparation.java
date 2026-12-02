@@ -238,8 +238,6 @@ final class LaunchPreparation {
         Map<String, String> builtIn = new HashMap<>(config.builtInVersions());
         builtIn.put("minecraft", version.minecraft());
         builtIn.put("java", Integer.toString(version.java()));
-        if (version.loader() == VersionStore.Loader.FABRIC || version.loader() == VersionStore.Loader.QUILT)
-            builtIn.put("fabricloader", version.loaderVersion());
         if (ModInspector.installed(mods, builtIn).ids().contains("controlify")) {
             System.out.println("launcher: Controlify already installed for " + version.minecraft());
             return;
