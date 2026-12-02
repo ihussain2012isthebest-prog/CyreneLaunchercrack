@@ -99,7 +99,10 @@ class ModInstaller {
             blockers.add("Needs \"" + id + "\", which is not installed and could not be found on Modrinth.");
 
         for (Entry e : entries) {
-            if (!e.info().natives().isEmpty())
+            boolean controlifyUsesOrbisSdl = "controlify".equals(e.info().id())
+                    && System.getProperty("os.name", "").startsWith("Orbis")
+                    && builtInVersions.getOrDefault("minecraft", "").startsWith("26.");
+            if (!e.info().natives().isEmpty() && !controlifyUsesOrbisSdl)
                 blockers.add(e.title() + " contains native libraries (" + e.info().natives().get(0)
                         + "), which cannot load on the console.");
             Set<String> unsupported = new TreeSet<>(e.info().glfwCalls());
