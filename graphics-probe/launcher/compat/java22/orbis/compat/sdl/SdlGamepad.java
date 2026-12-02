@@ -15,9 +15,9 @@ import java.util.Optional;
  * from the GLFW facade (orbis.graphics.Gamepad). Java 22+: the foreign function API.
  */
 public final class SdlGamepad {
-    // PS4 pad button bits (the GLFW facade's raw state) in SDL_GamepadButton order: south, east, west,
-    // north, back (touchpad click), guide (the PS button stays with the system), start (options),
-    // left stick, right stick, left shoulder, right shoulder, dpad up, down, left, right.
+    // PS4 pad button bits (the GLFW facade's raw state) in SDL_GamepadButton order: face buttons, back/share (unused),
+    // guide (the PS button stays with the system), start (options), stick clicks, shoulders, D-pad directions,
+    // reserved extra buttons, then touchpad click.
     private static final int[] BUTTONS = {0x4000, 0x2000, 0x8000, 0x1000, 0, 0, 0x0008,
         0x0002, 0x0004, 0x0400, 0x0800, 0x0010, 0x0040, 0x0080, 0x0020,
         0, 0, 0, 0, 0, 0x100000};
