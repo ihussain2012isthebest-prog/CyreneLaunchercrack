@@ -1,6 +1,7 @@
 package orbis.compat.mixin;
 
 import java.util.Optional;
+import java.util.ServiceLoader;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -17,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(targets = "dev.isxander.controlify.driver.sdl.SDLNativesLoader", remap = false)
 public abstract class ControlifySystemSdlMixin {
     @Inject(method = "loadFromNativesInJar", at = @At("HEAD"), cancellable = true, remap = false)
-    private static void orbis$skipDesktopSdl(CallbackInfoReturnable<Object> info) {
+    private static void orbis$skipDesktopSdl(ServiceLoader<?> loaders, CallbackInfoReturnable<Object> info) {
         info.setReturnValue(Optional.empty());
     }
 }
