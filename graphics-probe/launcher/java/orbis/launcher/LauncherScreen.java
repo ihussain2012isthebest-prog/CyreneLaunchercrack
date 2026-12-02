@@ -1043,7 +1043,7 @@ class LauncherScreen {
             }, this::play);
             return;
         }
-        background("Checking account before starting...", () -> {
+        background("Checking account and controller support before starting...", () -> {
             if (dirty) config.save();
             // One account for every instance: the one selected on the Accounts page.
             AccountStore.Account account = accounts().resolveAccount("");
