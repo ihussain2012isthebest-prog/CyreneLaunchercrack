@@ -53,6 +53,12 @@ def main():
         for action, binding in expected.items():
             if defaults.get(action) != binding:
                 raise AssertionError(f'{action}: expected {binding}, got {defaults.get(action)}')
+    touchpad_binding = defaults.get('controlify:show_player_list')
+    if touchpad_binding != {'button': 'controlify:button/touchpad_1'}:
+        raise AssertionError('DualShock 4 touchpad must use Controlify touchpad_1')
+    sdl_gamepad = (ROOT / 'launcher/compat/java22/orbis/compat/sdl/SdlGamepad.java').read_text()
+    if '0, 0, 0, 0, 0, 0x100000};' not in sdl_gamepad:
+        raise AssertionError('DualShock 4 touchpad bit is not mapped to SDL_GAMEPAD_BUTTON_TOUCHPAD')
     mixin_config = json.loads((ROOT / 'launcher/compat/resources/orbis_compat.mixins.json').read_text())
     if 'ControlifySystemSdlMixin' not in mixin_config.get('mixins', []):
         raise AssertionError('Controlify system-SDL fallback mixin is not registered')
