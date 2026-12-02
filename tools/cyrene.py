@@ -11,6 +11,10 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+from urllib.error import HTTPError
 import urllib.request
 
 VERSION = "01.07"
@@ -32,13 +36,45 @@ def digest(path, algorithm='sha256'):
     return h.hexdigest()
 
 
+def download_with_retries(url, destination, attempts=6):
+    """Download pinned build inputs, retrying transient Maven/GitHub rate limits."""
+    for attempt in range(attempts):
+        try:
+            urllib.request.urlretrieve(url, destination)
+            return
+        except HTTPError as failure:
+            retryable = failure.code == 429 or 500 <= failure.code <= 599
+            if not retryable:
+                raise RuntimeError(f'Download failed: {url} ({failure})') from failure
+            if attempt + 1 == attempts:
+                raise RuntimeError(f'Download failed after {attempts} attempts: {url} ({failure})') from failure
+
+            delay = float(2 ** (attempt + 1))
+            retry_after = failure.headers.get('Retry-After') if failure.headers else None
+            if retry_after:
+                try:
+                    delay = float(retry_after)
+                except ValueError:
+                    try:
+                        retry_at = parsedate_to_datetime(retry_after)
+                        if retry_at.tzinfo is None:
+                            retry_at = retry_at.replace(tzinfo=timezone.utc)
+                        delay = (retry_at - datetime.now(timezone.utc)).total_seconds()
+                    except (TypeError, ValueError, OverflowError):
+                        pass
+            delay = min(60.0, max(1.0, delay))
+            print(f'HTTP {failure.code} downloading {url}; retrying in {delay:g}s '
+                  f'({attempt + 2}/{attempts})', flush=True)
+            time.sleep(delay)
+
+
 def fetch(url, path, algorithm, expected):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     if not path.exists():
         temporary = path.with_name(path.name+'.partial')
         try:
-            urllib.request.urlretrieve(url, temporary)
+            download_with_retries(url, temporary)
             if digest(temporary, algorithm) != expected:
                 raise ValueError('Download hash mismatch: '+url)
             temporary.replace(path)
