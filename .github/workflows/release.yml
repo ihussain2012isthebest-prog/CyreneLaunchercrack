@@ -68,6 +68,9 @@ jobs:
             gh release download "$tag" --repo "$repository" --pattern "$asset" --dir "incoming/libraries/$component"
           done < library-releases.txt
       - name: Install libraries, build launcher and desktop support
+        env:
+          # Public Microsoft app ID used for device-code sign-in; the launcher embeds it in its JAR.
+          ORBIS_MSA_CLIENT_ID: ${{ secrets.ORBIS_MSA_CLIENT_ID }}
         run: orbis-launcher/orbis assets --jobs 4 --from "$GITHUB_WORKSPACE/incoming/libraries"
       - name: Test LWJGL metadata, profiles and launcher migration
         run: |
