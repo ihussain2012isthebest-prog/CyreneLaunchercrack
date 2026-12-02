@@ -1,4 +1,5 @@
 import importlib.util
+import hashlib
 import io
 import contextlib
 import os
@@ -188,6 +189,28 @@ class CliTests(unittest.TestCase):
             p = Path(d)/'x'; p.write_bytes(b'bad')
             with self.assertRaises(ValueError):
                 cli.fetch('unused', p, 'sha256', '0'*64)
+
+    def test_fetch_retries_http_429(self):
+        with tempfile.TemporaryDirectory() as directory:
+            destination = Path(directory) / 'dependency.jar'
+            payload = b'verified dependency'
+            attempts = 0
+
+            def rate_limited(url, target):
+                nonlocal attempts
+                attempts += 1
+                if attempts < 3:
+                    raise cli.HTTPError(url, 429, 'Too Many Requests', {'Retry-After': '1'}, None)
+                Path(target).write_bytes(payload)
+
+            with patch.object(cli.urllib.request, 'urlretrieve', side_effect=rate_limited), \
+                    patch.object(cli.time, 'sleep') as sleep:
+                cli.fetch('https://repo.maven.apache.org/test.jar', destination, 'sha256',
+                          hashlib.sha256(payload).hexdigest())
+
+            self.assertEqual(attempts, 3)
+            self.assertEqual(sleep.call_count, 2)
+            self.assertEqual(destination.read_bytes(), payload)
     def test_archive_traversal_rejected(self):
         with tempfile.TemporaryDirectory() as d:
             archive=Path(d)/'bad.tar.gz'
