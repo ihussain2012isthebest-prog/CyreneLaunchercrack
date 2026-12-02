@@ -44,6 +44,12 @@ class Renderer {
     private FloatBuffer vertices;
     private int vertexCount, boundTexture = -1;
 
+    /** Allocate image pixels using the platform renderer's memory strategy. */
+    ByteBuffer allocateBuffer(int bytes) { return MemoryUtil.memAlloc(bytes); }
+
+    /** Release a buffer allocated by {@link #allocateBuffer(int)}. */
+    void freeBuffer(ByteBuffer buffer) { MemoryUtil.memFree(buffer); }
+
     void setUp() throws IOException {
         vertices = MemoryUtil.memAllocFloat(6 * 8 * 4096);
         String vertex = "#version 150\nin vec2 pos; in vec2 uv; in vec4 color; uniform vec2 screen;\n"
