@@ -762,6 +762,8 @@ public final class LauncherLogicTest {
             glyphWidth[' '] = 4;
         }
         @Override void setUp() {}
+        @Override java.nio.ByteBuffer allocateBuffer(int bytes) { return java.nio.ByteBuffer.allocateDirect(bytes); }
+        @Override void freeBuffer(java.nio.ByteBuffer buffer) { /* direct buffers are reclaimed by the JVM */ }
         @Override void begin(int w, int h) { width = w; height = h; s = h / 1080f; }
         @Override void end() {}
         @Override void rect(float x, float y, float w, float h, int color) {}
