@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Host test of the launcher's input and page logic (tests/launcher/LauncherLogicTest.java)."""
+import json
 import os
 import subprocess
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,6 +29,33 @@ def main():
                     '--boot-jdk', str(BOOT_JDK), '--java22-jdk', str(JAVA22_JDK),
                     '--jars', str(JARS), '--gson', str(GSON)],
                    check=True, stdout=subprocess.DEVNULL)
+    compat_jar = ROOT / 'build/launcher/orbis-compat.jar'
+    binding_path = 'assets/controlify/controllers/default_bind/dualshock4.json'
+    with zipfile.ZipFile(compat_jar) as archive:
+        if binding_path not in archive.namelist():
+            raise AssertionError(f'{binding_path} was not packaged in orbis-compat.jar')
+        bindings = json.loads(archive.read(binding_path))
+        defaults = bindings.get('defaults', {})
+        expected = {
+            'controlify:jump': {'button': 'controlify:button/south'},
+            'controlify:sneak': {'button': 'controlify:button/east'},
+            'controlify:attack': {'axis': 'controlify:axis/right_trigger'},
+            'controlify:use': {'axis': 'controlify:axis/left_trigger'},
+            'controlify:inventory': {'button': 'controlify:button/north'},
+            'controlify:drop': {'button': 'controlify:button/dpad_down'},
+            'controlify:change_perspective': {'button': 'controlify:button/dpad_up'},
+            'controlify:open_chat': {'button': 'controlify:button/dpad_right'},
+            'controlify:show_player_list': {'button': 'controlify:button/back'},
+            'controlify:pause': {'button': 'controlify:button/start'},
+            'controlify:gui_press': {'button': 'controlify:button/south'},
+            'controlify:gui_back': {'button': 'controlify:button/east'},
+        }
+        for action, binding in expected.items():
+            if defaults.get(action) != binding:
+                raise AssertionError(f'{action}: expected {binding}, got {defaults.get(action)}')
+    mixin_config = json.loads((ROOT / 'launcher/compat/resources/orbis_compat.mixins.json').read_text())
+    if 'ControlifySystemSdlMixin' not in mixin_config.get('mixins', []):
+        raise AssertionError('Controlify system-SDL fallback mixin is not registered')
     with tempfile.TemporaryDirectory() as tmp:
         (Path(tmp) / 'orbis/launcher').mkdir(parents=True)
         (Path(tmp) / 'orbis/launcher/orbis-compat.jar').write_bytes((ROOT / 'build/launcher/orbis-compat.jar').read_bytes())
