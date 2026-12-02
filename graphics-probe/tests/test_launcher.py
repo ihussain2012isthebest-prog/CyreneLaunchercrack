@@ -21,6 +21,9 @@ def main():
     classpath = ':'.join(str(JARS / name) for name in (
         'lwjgl-3.2.2.jar', 'lwjgl-opengl-3.2.2.jar', 'lwjgl-glfw-3.2.2.jar')) + f':{GSON}'
     classpath += ''.join(':' + str(path) for path in launcher_deps.jars())
+    # Keep native classifier JARs off javac's classpath (-Xlint:path -Werror),
+    # but include them at runtime so LWJGL can load liblwjgl.so on the Linux CI host.
+    runtime_classpath = classpath + ':' + str(JARS / 'lwjgl-3.2.2-natives-linux.jar')
     sources = sorted((ROOT / 'launcher/java').rglob('*.java')) + sorted((ROOT / 'tests/launcher').rglob('*.java'))
     # The launcher JAR embeds the compatibility mod; Play extracts it from the class path.
     subprocess.run([sys.executable, str(ROOT / 'tools/build_launcher.py'),
@@ -34,7 +37,7 @@ def main():
         subprocess.run([str(JDK / 'javac'), '--release', '17', '-Xlint:all', '-Werror', '-encoding', 'UTF-8',
                         '-cp', classpath, '-sourcepath', sourcepath, '-implicit:class',
                         '-d', tmp, *map(str, sources)], check=True)
-        subprocess.run([str(JDK / 'java'), '-cp', f'{tmp}:{classpath}', 'orbis.launcher.LauncherLogicTest',
+        subprocess.run([str(JDK / 'java'), '-cp', f'{tmp}:{runtime_classpath}', 'orbis.launcher.LauncherLogicTest',
                         *sys.argv[1:]], check=True)
 
 
