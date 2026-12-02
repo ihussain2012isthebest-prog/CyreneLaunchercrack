@@ -8,7 +8,9 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -45,6 +47,7 @@ final class LaunchPreparation {
         if (version == null && config.launcherOnly)
             throw new IOException("Install and select a Minecraft version before playing");
         if (version != null) config.versions.verifyLoader(version);
+        installControllerSupport(instance, version);
         if (version != null && config.versions.upgradeLwjgl(version))
             System.out.println("launcher: Minecraft " + version.minecraft() + " LWJGL profile updated from Mojang metadata");
         try {
@@ -216,6 +219,49 @@ final class LaunchPreparation {
     private static final List<String> VERSION_OPTIONS = List.of("-DFabricMcEmu=", "-Dfabric.systemLibraries=",
             "-Dloader.systemLibraries=", "-Dlog4j.configurationFile=", "-Dfabric.addMods=", "-Dloader.addMods=",
             "-Dsodium.checks.issue2561=");
+
+    /**
+     * Minecraft 26.1+ uses Controlify's SDL3 controller manager. Feed the PS4's virtual DualShock 4
+     * into that manager by installing a stable, game-version-compatible Controlify build in this
+     * instance. Its required Fabric dependencies are resolved by the same verified Modrinth installer
+     * used by the Mods page. This is PS4-only and never changes the launcher's embedded/default mods.
+     */
+    private void installControllerSupport(InstanceStore.Instance instance, VersionStore.Installed version)
+            throws IOException {
+        if (!System.getProperty("os.name", "").startsWith("Orbis") || version == null
+                || !version.minecraft().startsWith("26.")
+                || (version.loader() != VersionStore.Loader.FABRIC && version.loader() != VersionStore.Loader.QUILT)) {
+            return;
+        }
+
+        Path mods = instance.gameDir().resolve("mods");
+        Map<String, String> builtIn = new HashMap<>(config.builtInVersions());
+        builtIn.put("minecraft", version.minecraft());
+        builtIn.put("java", Integer.toString(version.java()));
+        if (version.loader() == VersionStore.Loader.FABRIC || version.loader() == VersionStore.Loader.QUILT)
+            builtIn.put("fabricloader", version.loaderVersion());
+        if (ModInspector.installed(mods, builtIn).ids().contains("controlify")) {
+            System.out.println("launcher: Controlify already installed for " + version.minecraft());
+            return;
+        }
+
+        final String project = "DOUdJVEm"; // Controlify on Modrinth
+        ModrinthClient client = new ModrinthClient(version.minecraft(), LoaderLaunch.modrinthLoaders(version.loader()));
+        List<ModrinthClient.VersionInfo> versions = client.projectVersions(project, ModrinthClient.Type.MOD, true);
+        ModrinthClient.VersionInfo stable = versions.stream()
+                .filter(candidate -> "release".equalsIgnoreCase(candidate.type()))
+                .findFirst().orElse(null);
+        if (stable == null)
+            throw new IOException("No stable Controlify build is available for Minecraft " + version.minecraft());
+
+        ModInstaller installer = new ModInstaller(client, mods, Path.of(GRAPHICS_BUNDLE), builtIn);
+        ModInstaller.Plan plan = installer.plan(project, "Controlify", stable.version());
+        if (!plan.installable())
+            throw new IOException("Cannot install PS4 controller support: " + String.join("; ", plan.blockers()));
+        installer.install(plan);
+        System.out.println("launcher: installed Controlify " + stable.number() + " and "
+                + (plan.entries().size() - 1) + " required dependency file(s) for the PS4 controller");
+    }
 
     /**
      * Sodium 0.5 for 1.19 to 1.20.4 stops unless LWJGL's version starts with 3.3.1 (its issue 2561, a
