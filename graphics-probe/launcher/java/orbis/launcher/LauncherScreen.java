@@ -1183,10 +1183,8 @@ class LauncherScreen {
         return VersionStore::fetch;
     }
 
-    private boolean offlineAvailable() {
-        try { return accounts().hasOwnedMinecraft(); }
-        catch (IOException unavailable) { return false; }
-    }
+    /** Offline profiles are local identities and never require Microsoft authentication. */
+    private boolean offlineAvailable() { return true; }
 
     private boolean isOfflineAccount(String id) {
         return accountList().stream().anyMatch(a -> a.id().equals(id) && "offline".equals(a.kind()));
@@ -1264,7 +1262,7 @@ class LauncherScreen {
                     try {
                         accounts().remove(id);
                         setStatus(offline ? "Removed offline account " + name + "."
-                                : "Signed out " + name + "." + (offlineAvailable() ? "" : " Offline accounts are removed until you sign in again."), GOOD);
+                                : "Signed out " + name + ". Offline profiles are kept.", GOOD);
                     } catch (IOException failure) { setStatus("Cannot remove account: " + failure.getMessage(), ERROR); }
                     selected = Math.min(selected, items() - 1);
                 }
@@ -2496,7 +2494,7 @@ class LauncherScreen {
         r.text(r.fit((offline ? "Remove " : "Sign out ") + accountName(accountRemovePending) + "?", 1080 * s, 3.5f * s),
                 x + 35 * s, y + 35 * s, 3.5f * s, TEXT);
         r.text(offline ? "This offline profile is removed. Your worlds and instances are kept."
-                : "Signing out your last premium account also removes offline accounts.", x + 35 * s, y + 115 * s,
+                : "Offline profiles, worlds and instances are kept when you sign out.", x + 35 * s, y + 115 * s,
                 2.5f * s, WARN);
         choice(x + 35 * s, y + 235 * s, "Cancel", offline ? "Remove" : "Sign out", removeConfirmed, ERROR,
                 () -> removeConfirmed = false, () -> removeConfirmed = true);
