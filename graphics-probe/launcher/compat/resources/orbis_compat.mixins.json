@@ -5,7 +5,8 @@
   "compatibilityLevel": "JAVA_8",
   "mixins": [
     "ControlifyNativesMixin",
-    "ControlifySdlFeedMixin"
+    "ControlifySdlFeedMixin",
+    "ControlifySystemSdlMixin"
   ],
   "injectors": {
     "defaultRequire": 0
