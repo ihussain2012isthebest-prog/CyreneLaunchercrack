@@ -81,8 +81,9 @@ subprocess.run([str(java22), '--release', '22', '-encoding', 'UTF-8', '-Xlint:al
                 '-d', str(compat_classes), *map(str, sorted((ROOT / 'launcher/compat/java22').rglob('*.java')))], check=True)
 compat_jar = out / 'orbis-compat.jar'
 with zipfile.ZipFile(compat_jar, 'w', zipfile.ZIP_DEFLATED) as archive:
-    for path in sorted((ROOT / 'launcher/compat/resources').iterdir()):
-        archive.write(path, path.name)
+    for path in sorted((ROOT / 'launcher/compat/resources').rglob('*')):
+        if path.is_file():
+            archive.write(path, path.relative_to(ROOT / 'launcher/compat/resources').as_posix())
     for path in sorted(compat_classes.rglob('*.class')):
         archive.write(path, path.relative_to(compat_classes).as_posix())
 
