@@ -1212,12 +1212,13 @@ class LauncherScreen {
                 results.add(() -> {
                     int texture = 0;
                     if (pixels != null) {
-                        java.nio.ByteBuffer rgba = org.lwjgl.system.MemoryUtil.memAlloc(pixels.length * 4);
-                        for (int argb : pixels)
-                            rgba.put((byte) (argb >> 16)).put((byte) (argb >> 8)).put((byte) argb).put((byte) (argb >>> 24));
-                        rgba.flip();
-                        texture = r.upload(SkinFaces.SIZE, SkinFaces.SIZE, rgba, true);
-                        org.lwjgl.system.MemoryUtil.memFree(rgba);
+                        java.nio.ByteBuffer rgba = r.allocateBuffer(pixels.length * 4);
+                        try {
+                            for (int argb : pixels)
+                                rgba.put((byte) (argb >> 16)).put((byte) (argb >> 8)).put((byte) argb).put((byte) (argb >>> 24));
+                            rgba.flip();
+                            texture = r.upload(SkinFaces.SIZE, SkinFaces.SIZE, rgba, true);
+                        } finally { r.freeBuffer(rgba); }
                     }
                     faces.put(uuid, texture);
                 });
@@ -2227,12 +2228,12 @@ class LauncherScreen {
     private int uploadImage(java.awt.image.BufferedImage image) {
         int w = image.getWidth(), h = image.getHeight();
         int[] pixels = image.getRGB(0, 0, w, h, null, 0, w);
-        java.nio.ByteBuffer rgba = org.lwjgl.system.MemoryUtil.memAlloc(w * h * 4);
+        java.nio.ByteBuffer rgba = r.allocateBuffer(w * h * 4);
         try {
             for (int argb : pixels) rgba.put((byte) (argb >> 16)).put((byte) (argb >> 8)).put((byte) argb).put((byte) (argb >>> 24));
             rgba.flip();
             return r.upload(w, h, rgba, Math.max(w, h) <= 64);
-        } finally { org.lwjgl.system.MemoryUtil.memFree(rgba); }
+        } finally { r.freeBuffer(rgba); }
     }
 
     /** Per runtime profile: the version line and the loader's initial; reading it each frame would read files. */
