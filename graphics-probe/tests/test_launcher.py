@@ -59,6 +59,11 @@ def main():
     sdl_gamepad = (ROOT / 'launcher/compat/java22/orbis/compat/sdl/SdlGamepad.java').read_text()
     if '0, 0, 0, 0, 0, 0x100000};' not in sdl_gamepad:
         raise AssertionError('DualShock 4 touchpad bit is not mapped to SDL_GAMEPAD_BUTTON_TOUCHPAD')
+    if 'orbis_sdl_gamepad_update' not in sdl_gamepad or 'not visible to the compatibility mod class loader' not in sdl_gamepad:
+        raise AssertionError('SDL bridge lookup failure is not reported')
+    feed = (ROOT / 'launcher/compat/java/orbis/compat/GamepadFeed.java').read_text()
+    if 'Controlify SDL controller tick reached' not in feed:
+        raise AssertionError('Controlify SDL tick entry is not reported')
     mixin_config = json.loads((ROOT / 'launcher/compat/resources/orbis_compat.mixins.json').read_text())
     if 'ControlifySystemSdlMixin' not in mixin_config.get('mixins', []):
         raise AssertionError('Controlify system-SDL fallback mixin is not registered')
