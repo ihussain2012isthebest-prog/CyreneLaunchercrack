@@ -9,15 +9,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import orbis.compat.GamepadFeed;
 
 /**
- * Controlify 3.5+ (Minecraft 26.1+) reads controllers only through SDL3: right before its controller
- * manager polls SDL, the console's controller is handed to the console's libSDL3 (GamepadFeed), which
- * presents it as a virtual PS4 gamepad. Without Controlify nothing is applied.
+ * Controlify 4 polls SDL from SDLControllerBackend. Feed the console's controller into
+ * Cyrene's SDL3 virtual gamepad immediately before SDL events are polled.
  */
 @Pseudo
-@Mixin(targets = "dev.isxander.controlify.controllermanager.SDLControllerManager", remap = false)
+@Mixin(targets = "dev.isxander.controlify.impl.controllermanager.SDLControllerBackend", remap = false)
 public abstract class ControlifySdlFeedMixin {
-    @Inject(method = "tick", at = @At("HEAD"), remap = false)
-    private void orbis$feedController(boolean outOfFocus, CallbackInfo info) {
+    @Inject(method = "pollEvents", at = @At("HEAD"), remap = false)
+    private void orbis$feedController(CallbackInfo info) {
         GamepadFeed.tick(this);
     }
 }
