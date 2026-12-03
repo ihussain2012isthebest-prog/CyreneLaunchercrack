@@ -4,7 +4,6 @@
   "package": "orbis.compat.mixin",
   "compatibilityLevel": "JAVA_8",
   "mixins": [
-    "ControlifyNativesMixin",
     "ControlifySdlFeedMixin",
     "ControlifySystemSdlMixin"
   ],
