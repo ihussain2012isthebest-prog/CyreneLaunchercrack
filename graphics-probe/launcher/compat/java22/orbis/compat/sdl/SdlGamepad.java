@@ -26,6 +26,7 @@ public final class SdlGamepad {
     private static String lastReport = "";
     private static Method read;
     private static int retry;
+    private static boolean lookupFailureReported;
     /** Reads in a row without a controller; the gamepad is detached only after DETACH_AFTER of them. */
     private static int missing;
     private static final int DETACH_AFTER = 60;
@@ -41,7 +42,14 @@ public final class SdlGamepad {
             retry = 100;
             // libSDL3 is loaded by Controlify through System.loadLibrary in the game's loader, as this class is.
             Optional<MemorySegment> symbol = SymbolLookup.loaderLookup().find("orbis_sdl_gamepad_update");
-            if (symbol.isEmpty()) return;
+            if (symbol.isEmpty()) {
+                if (!lookupFailureReported) {
+                    lookupFailureReported = true;
+                    System.err.println("orbis-compat: SDL3 is loaded, but its orbis_sdl_gamepad_update symbol "
+                            + "is not visible to the compatibility mod class loader");
+                }
+                return;
+            }
             read = Class.forName("orbis.graphics.Gamepad", true, game).getMethod("read", int[].class);
             update = Linker.nativeLinker().downcallHandle(symbol.get(), FunctionDescriptor.of(ValueLayout.JAVA_BOOLEAN,
                     ValueLayout.JAVA_BOOLEAN, ValueLayout.JAVA_INT, ValueLayout.JAVA_SHORT, ValueLayout.JAVA_SHORT,
