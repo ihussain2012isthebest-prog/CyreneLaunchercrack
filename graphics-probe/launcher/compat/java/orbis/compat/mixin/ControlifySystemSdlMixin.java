@@ -2,6 +2,7 @@ package orbis.compat.mixin;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.List;
 import java.util.Optional;
 
@@ -28,7 +29,7 @@ public abstract class ControlifySystemSdlMixin {
             System.err.println("orbis-compat: cannot locate SDL3: org.lwjgl.librarypath is not set");
             return;
         }
-        Path directory = Path.of(lwjglDirectory).toAbsolutePath().normalize();
+        Path directory = Paths.get(lwjglDirectory).toAbsolutePath().normalize();
         Path library = directory.getParent() == null ? null : directory.getParent().resolve("libSDL3.so");
         if (library == null || !Files.isRegularFile(library)) {
             System.err.println("orbis-compat: SDL3 library not found beside LWJGL natives: " + library);
