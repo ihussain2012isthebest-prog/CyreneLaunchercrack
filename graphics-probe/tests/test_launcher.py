@@ -64,6 +64,14 @@ def main():
     feed = (ROOT / 'launcher/compat/java/orbis/compat/GamepadFeed.java').read_text()
     if 'Controlify SDL controller tick reached' not in feed:
         raise AssertionError('Controlify SDL tick entry is not reported')
+    sdl_mixin = (ROOT / 'launcher/compat/java/orbis/compat/mixin/ControlifySystemSdlMixin.java').read_text()
+    if 'dev.isxander.controlify.impl.driver.sdl.SDLNativesLoader' not in sdl_mixin:
+        raise AssertionError('Controlify 4 SDL loader target is not configured')
+    if 'dev.isxander.sdl.library' not in sdl_mixin or 'org.lwjgl.librarypath' not in sdl_mixin:
+        raise AssertionError('Controlify SDL FFM explicit library path is not configured')
+    feed_mixin = (ROOT / 'launcher/compat/java/orbis/compat/mixin/ControlifySdlFeedMixin.java').read_text()
+    if 'dev.isxander.controlify.impl.controllermanager.SDLControllerBackend' not in feed_mixin or 'pollEvents' not in feed_mixin:
+        raise AssertionError('Controlify 4 SDL event polling hook is not configured')
     mixin_config = json.loads((ROOT / 'launcher/compat/resources/orbis_compat.mixins.json').read_text())
     if 'ControlifySystemSdlMixin' not in mixin_config.get('mixins', []):
         raise AssertionError('Controlify system-SDL fallback mixin is not registered')
