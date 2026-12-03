@@ -45,7 +45,7 @@ def main():
             'controlify:drop': {'button': 'controlify:button/dpad_down'},
             'controlify:change_perspective': {'button': 'controlify:button/dpad_up'},
             'controlify:open_chat': {'button': 'controlify:button/dpad_right'},
-            'controlify:show_player_list': {'button': 'controlify:button/back'},
+            'controlify:show_player_list': {'button': 'controlify:button/touchpad_1'},
             'controlify:pause': {'button': 'controlify:button/start'},
             'controlify:gui_press': {'button': 'controlify:button/south'},
             'controlify:gui_back': {'button': 'controlify:button/east'},
