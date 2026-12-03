@@ -12,6 +12,7 @@ import java.lang.reflect.Method;
 public final class GamepadFeed {
     private static Method tick;
     private static boolean disabled;
+    private static boolean announced;
 
     private GamepadFeed() {}
 
@@ -27,10 +28,16 @@ public final class GamepadFeed {
 
     public static void tick(Object controllerManager) {
         if (disabled) return;
+        if (!announced) {
+            announced = true;
+            System.out.println("orbis-compat: Controlify SDL controller tick reached");
+        }
         try {
             if (tick == null) {
                 if (javaFeature() < 22) {
                     disabled = true;
+                    System.err.println("orbis-compat: SDL controller feed requires Java 22 or newer; found "
+                            + System.getProperty("java.specification.version", "unknown"));
                     return;
                 }
                 ClassLoader game = controllerManager.getClass().getClassLoader();
