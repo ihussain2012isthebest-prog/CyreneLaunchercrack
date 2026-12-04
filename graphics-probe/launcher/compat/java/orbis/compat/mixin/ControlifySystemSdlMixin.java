@@ -8,8 +8,6 @@ import java.nio.file.Paths;
 import java.security.MessageDigest;
 import java.util.List;
 import java.util.Optional;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -66,10 +64,9 @@ public abstract class ControlifySystemSdlMixin {
             }
             String buildJson = new String(Files.readAllBytes(buildInfo), StandardCharsets.UTF_8);
             String manifestJson = new String(Files.readAllBytes(manifest), StandardCharsets.UTF_8);
-            String version = orbis$match(buildJson,
-                    "\\"sdl3\\"\\s*:\\s*\\{\\s*\\"version\\"\\s*:\\s*\\"([^\\"]+)\\"");
-            String expected = orbis$match(manifestJson,
-                    "\\"lib/libSDL3\\.so\\"\\s*:\\s*\\"([0-9a-fA-F]{64})\\"");
+            int sdlSection = buildJson.indexOf("\\"sdl3\\"");
+            String version = orbis$jsonStringAfter(buildJson, "\\"version\\"", sdlSection);
+            String expected = orbis$jsonStringAfter(manifestJson, "\\"lib/libSDL3.so\\"", 0);
             String actual = orbis$sha256(library);
             boolean matches = expected != null && expected.equalsIgnoreCase(actual);
             System.out.println("orbis-compat: SDL bundle identity: version=" + version
@@ -80,9 +77,16 @@ public abstract class ControlifySystemSdlMixin {
         }
     }
 
-    private static String orbis$match(String input, String expression) {
-        Matcher matcher = Pattern.compile(expression).matcher(input);
-        return matcher.find() ? matcher.group(1) : null;
+    private static String orbis$jsonStringAfter(String json, String marker, int start) {
+        int field = json.indexOf(marker, Math.max(0, start));
+        if (field < 0) return null;
+        int colon = json.indexOf(':', field + marker.length());
+        if (colon < 0) return null;
+        int opening = json.indexOf('"', colon + 1);
+        if (opening < 0) return null;
+        int closing = json.indexOf('"', opening + 1);
+        if (closing < 0) return null;
+        return json.substring(opening + 1, closing);
     }
 
     private static String orbis$sha256(Path path) throws Exception {
