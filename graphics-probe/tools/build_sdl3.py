@@ -6,7 +6,7 @@ from pathlib import Path
 _integration = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_integration / 'graphics-probe/tools'))
 from repositories import run_recipe
-from sdl_controlify_source import transform_sdl_recipe
+from sdl_controlify_source import prepare_controlify_sdl_archive, transform_sdl_recipe
 
 run_recipe(
     'sdl-orbis',
