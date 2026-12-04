@@ -91,11 +91,50 @@ def prepare_controlify_sdl_archive(downloads, repository=SDL_REPOSITORY, revisio
     }
 
 
+
+def validate_controlify_exports(readelf_output, required=CONTROLIFY_REQUIRED_SYMBOLS):
+    """Require FFM entry points to be real, globally visible dynamic functions."""
+    found = {}
+    for line in readelf_output.splitlines():
+        fields = line.split()
+        if len(fields) < 8 or not fields[0].endswith(":"):
+            continue
+        name = fields[7].split("@", 1)[0]
+        if name in required:
+            found[name] = {
+                "type": fields[3],
+                "binding": fields[4],
+                "visibility": fields[5],
+                "index": fields[6],
+            }
+
+    failures = []
+    for name in required:
+        symbol = found.get(name)
+        if symbol is None:
+            failures.append(name + " (missing from dynamic symbol table)")
+        elif (symbol["type"] != "FUNC" or symbol["binding"] != "GLOBAL"
+              or symbol["visibility"] != "DEFAULT" or symbol["index"] == "UND"):
+            failures.append(
+                name + " (expected defined GLOBAL DEFAULT FUNC, found "
+                + " ".join(symbol[key] for key in ("type", "binding", "visibility", "index")) + ")"
+            )
+    if failures:
+        raise ValueError("SDL Controlify exports are not dynamically visible: " + "; ".join(failures))
+    return tuple(required)
+
+
 def transform_sdl_recipe(source):
     """Adapt the pinned sdl-orbis build recipe to use Controlify's exact SDL revision."""
     text = source.decode("utf-8") if isinstance(source, bytes) else str(source)
 
     replacements = (
+        (
+            "    audit['prx'] = str(orbis_prx.fself(tools, elf, arguments.paid))",
+            "    controlify_symbol_table = orbis_prx.readelf(elf, '--dyn-syms')\\n"
+            "    validate_controlify_exports(controlify_symbol_table)\\n"
+            "    audit['prx'] = str(orbis_prx.fself(tools, elf, arguments.paid))",
+        ),
         (
             "    arguments = parser.parse_args()\n",
             "    arguments = parser.parse_args()\n"
