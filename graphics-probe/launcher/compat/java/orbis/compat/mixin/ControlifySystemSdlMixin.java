@@ -1,10 +1,15 @@
 package orbis.compat.mixin;
 
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.security.MessageDigest;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -37,6 +42,65 @@ public abstract class ControlifySystemSdlMixin {
         }
         System.setProperty("dev.isxander.sdl.library", library.toString());
         System.out.println("orbis-compat: configured SDL FFM explicit library path: " + library);
+        orbis$reportBundleIdentity(library, directory);
+    }
+
+
+    /**
+     * Report which SDL source revision and exact packaged bytes the game is loading.
+     * This distinguishes an out-of-date installed bundle from a bad native export table.
+     */
+    private static void orbis$reportBundleIdentity(Path library, Path lwjglDirectory) {
+        try {
+            Path libRoot = lwjglDirectory.getParent();
+            Path bundleRoot = libRoot == null ? null : libRoot.getParent();
+            if (bundleRoot == null) {
+                System.err.println("orbis-compat: cannot resolve graphics bundle root from " + lwjglDirectory);
+                return;
+            }
+            Path buildInfo = bundleRoot.resolve("build-info.json");
+            Path manifest = bundleRoot.resolve("graphics-bundle.json");
+            if (!Files.isRegularFile(buildInfo) || !Files.isRegularFile(manifest)) {
+                System.err.println("orbis-compat: SDL bundle identity files are missing under " + bundleRoot);
+                return;
+            }
+            String buildJson = new String(Files.readAllBytes(buildInfo), StandardCharsets.UTF_8);
+            String manifestJson = new String(Files.readAllBytes(manifest), StandardCharsets.UTF_8);
+            String version = orbis$match(buildJson,
+                    "\\"sdl3\\"\\s*:\\s*\\{\\s*\\"version\\"\\s*:\\s*\\"([^\\"]+)\\"");
+            String expected = orbis$match(manifestJson,
+                    "\\"lib/libSDL3\\.so\\"\\s*:\\s*\\"([0-9a-fA-F]{64})\\"");
+            String actual = orbis$sha256(library);
+            boolean matches = expected != null && expected.equalsIgnoreCase(actual);
+            System.out.println("orbis-compat: SDL bundle identity: version=" + version
+                    + " size=" + Files.size(library) + " sha256=" + actual
+                    + " manifest_sha256=" + expected + " manifest_match=" + matches);
+        } catch (Throwable failure) {
+            System.err.println("orbis-compat: cannot verify SDL bundle identity: " + failure);
+        }
+    }
+
+    private static String orbis$match(String input, String expression) {
+        Matcher matcher = Pattern.compile(expression).matcher(input);
+        return matcher.find() ? matcher.group(1) : null;
+    }
+
+    private static String orbis$sha256(Path path) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        byte[] buffer = new byte[8192];
+        try (InputStream input = Files.newInputStream(path)) {
+            int count;
+            while ((count = input.read(buffer)) >= 0) {
+                if (count > 0) digest.update(buffer, 0, count);
+            }
+        }
+        StringBuilder result = new StringBuilder(64);
+        for (byte value : digest.digest()) {
+            String hex = Integer.toHexString(value & 0xff);
+            if (hex.length() == 1) result.append('0');
+            result.append(hex);
+        }
+        return result.toString();
     }
 
     /** Ignore bundled desktop SDL binaries; Cyrene supplies the Orbis SDL3 PRX. */
