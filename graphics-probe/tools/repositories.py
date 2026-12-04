@@ -77,8 +77,12 @@ def verify(lock=DEFAULT_LOCK, components=None):
     return data
 
 
-def run_recipe(component, filename, namespace, integration_root=None):
-    """Execute an owned recipe after checking its pinned repository and dependencies."""
+def run_recipe(component, filename, namespace, integration_root=None, recipe_transform=None):
+    """Execute an owned recipe after checking its pinned repository and dependencies.
+
+    recipe_transform can adapt a pinned port recipe in memory without changing that
+    independently versioned repository on disk.
+    """
     launcher = Path(integration_root or DEFAULT_LOCK.parent).resolve()
     data = verify(launcher / 'repositories.lock.json', (component,))
     recipe = launcher.parent / data['components'][component]['directory'] / relative(filename)
@@ -90,7 +94,10 @@ def run_recipe(component, filename, namespace, integration_root=None):
     os.environ.update(settings)
     namespace['__file__'] = str(recipe)
     try:
-        exec(compile(recipe.read_bytes(), str(recipe), 'exec'), namespace)
+        source = recipe.read_bytes()
+        if recipe_transform is not None:
+            source = recipe_transform(source)
+        exec(compile(source, str(recipe), 'exec'), namespace)
     finally:
         for name, value in previous.items():
             if value is None:
