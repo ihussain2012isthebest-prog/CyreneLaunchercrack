@@ -1,9 +1,17 @@
 #!/usr/bin/env python3
-"""Compatibility entry point; maintained in sdl-orbis."""
+"""Build the pinned Orbis SDL port against Controlify's exact upstream SDL revision."""
 import sys
 from pathlib import Path
 
 _integration = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_integration / 'graphics-probe/tools'))
 from repositories import run_recipe
-run_recipe('sdl-orbis', 'build_sdl3.py', globals(), _integration)
+from sdl_controlify_source import transform_sdl_recipe
+
+run_recipe(
+    'sdl-orbis',
+    'build_sdl3.py',
+    globals(),
+    _integration,
+    recipe_transform=transform_sdl_recipe,
+)
