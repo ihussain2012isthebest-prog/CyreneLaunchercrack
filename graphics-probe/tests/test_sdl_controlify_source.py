@@ -68,11 +68,12 @@ class ControlifySdlSourceTests(unittest.TestCase):
              .value('arguments', vars(arguments)))
     source = pinned_archive.extract(pinned_archive.archive(UPSTREAM, Path(arguments.downloads), arguments.fetch),
                                    out / 'sources')
-    summary = {'sdl3': UPSTREAM['version'], 'source_sha256': UPSTREAM['sha256'],
+    summary = {'sdl3': UPSTREAM['version'], 'source_sha256': UPSTREAM['sha256'], 'reference_functions': len(required), 'options': OPTIONS, 'module': audit}
     audit, _ = orbis_prx.audit(elf, allowed_needed=('libkernel.so',), jni_prefix=None, jni_count=None,
                                require_onload=False, required_c_exports=(required or ('SDL_Init', 'SDL_AttachVirtualJoystick')) + ('orbis_sdl_gamepad_update', 'orbis_sdl_gamepad_id'))
 """
         result = MODULE.transform_sdl_recipe(recipe)
+        compile(result, '<transformed-sdl-recipe>', 'exec')
 
         self.assertIn(
             "controlify_upstream = prepare_controlify_sdl_archive(Path(arguments.downloads))",
