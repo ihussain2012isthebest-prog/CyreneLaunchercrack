@@ -72,6 +72,7 @@ class ControlifySdlSourceTests(unittest.TestCase):
     summary = {'sdl3': UPSTREAM['version'], 'source_sha256': UPSTREAM['sha256'], 'reference_functions': len(required), 'options': OPTIONS, 'module': audit}
     audit, _ = orbis_prx.audit(elf, allowed_needed=('libkernel.so',), jni_prefix=None, jni_count=None,
                                require_onload=False, required_c_exports=(required or ('SDL_Init', 'SDL_AttachVirtualJoystick')) + ('orbis_sdl_gamepad_update', 'orbis_sdl_gamepad_id'))
+    audit['prx'] = str(orbis_prx.fself(tools, elf, arguments.paid))
 """
         result = MODULE.transform_sdl_recipe(recipe)
         compile('def main():\n' + result, '<transformed-sdl-recipe>', 'exec')
