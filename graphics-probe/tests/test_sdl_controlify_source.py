@@ -100,7 +100,7 @@ class ControlifySdlSourceTests(unittest.TestCase):
                 f"  {index}: 0000000000010000 32 FUNC GLOBAL DEFAULT 12 {name}"
             )
         self.assertEqual(
-            MODULE.validate_controlify_exports("\\n".join(rows)),
+            MODULE.validate_controlify_exports("\n".join(rows)),
             MODULE.CONTROLIFY_REQUIRED_SYMBOLS,
         )
 
@@ -113,7 +113,7 @@ class ControlifySdlSourceTests(unittest.TestCase):
                 f"  {index}: 0000000000010000 32 {symbol_type} GLOBAL {visibility} 12 {name}"
             )
         with self.assertRaisesRegex(ValueError, "not dynamically visible"):
-            MODULE.validate_controlify_exports("\\n".join(rows))
+            MODULE.validate_controlify_exports("\n".join(rows))
 
     def test_recipe_transform_rejects_unexpected_upstream_recipe(self):
         with self.assertRaisesRegex(ValueError, "build recipe changed"):
