@@ -4,7 +4,7 @@ on:
     inputs:
       version:
         description: PS4 application version (XX.YY)
-        default: '01.14'
+        default: '01.15'
         required: true
         type: string
       draft_release:
@@ -80,6 +80,8 @@ jobs:
           export ORBIS_GSON_JAR="$GITHUB_WORKSPACE/orbis-launcher/graphics-probe/build/downloads/runner-jars/gson-2.8.9.jar"
           python3 orbis-launcher/orbis-java-app/tests/test_lwjgl_metadata.py
           python3 orbis-launcher/graphics-probe/tests/test_launcher.py
+          python3 orbis-launcher/graphics-probe/tests/test_sdl_controlify_source.py
+          python3 orbis-launcher/graphics-probe/tools/build_sdl3.py --help
       - name: Archive audited assets
         run: |
           python3 orbis-launcher/tools/build_artifacts.py pack --root "$GITHUB_WORKSPACE" \
