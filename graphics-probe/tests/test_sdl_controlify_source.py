@@ -89,7 +89,31 @@ class ControlifySdlSourceTests(unittest.TestCase):
         self.assertIn("summary = {'sdl3': controlify_upstream['version'], 'source_sha256': controlify_upstream['sha256'],", result)
         for symbol in MODULE.CONTROLIFY_REQUIRED_SYMBOLS:
             self.assertIn(repr(symbol), result)
+        self.assertIn("validate_controlify_exports(controlify_symbol_table)", result)
         self.assertIn("'orbis_sdl_gamepad_update', 'orbis_sdl_gamepad_id'", result)
+
+
+    def test_controlify_exports_must_be_global_default_functions(self):
+        rows = []
+        for index, name in enumerate(MODULE.CONTROLIFY_REQUIRED_SYMBOLS, start=1):
+            rows.append(
+                f"  {index}: 0000000000010000 32 FUNC GLOBAL DEFAULT 12 {name}"
+            )
+        self.assertEqual(
+            MODULE.validate_controlify_exports("\\n".join(rows)),
+            MODULE.CONTROLIFY_REQUIRED_SYMBOLS,
+        )
+
+    def test_controlify_export_audit_rejects_hidden_and_non_function_symbols(self):
+        rows = []
+        for index, name in enumerate(MODULE.CONTROLIFY_REQUIRED_SYMBOLS, start=1):
+            visibility = "HIDDEN" if name == "SDL_GetNumProperties" else "DEFAULT"
+            symbol_type = "OBJECT" if name == "SDL_GetAudioDeviceProperties" else "FUNC"
+            rows.append(
+                f"  {index}: 0000000000010000 32 {symbol_type} GLOBAL {visibility} 12 {name}"
+            )
+        with self.assertRaisesRegex(ValueError, "not dynamically visible"):
+            MODULE.validate_controlify_exports("\\n".join(rows))
 
     def test_recipe_transform_rejects_unexpected_upstream_recipe(self):
         with self.assertRaisesRegex(ValueError, "build recipe changed"):
