@@ -43,7 +43,6 @@ public abstract class ControlifySystemSdlMixin {
         orbis$reportBundleIdentity(library, directory);
     }
 
-
     /**
      * Report which SDL source revision and exact packaged bytes the game is loading.
      * This distinguishes an out-of-date installed bundle from a bad native export table.
@@ -64,9 +63,9 @@ public abstract class ControlifySystemSdlMixin {
             }
             String buildJson = new String(Files.readAllBytes(buildInfo), StandardCharsets.UTF_8);
             String manifestJson = new String(Files.readAllBytes(manifest), StandardCharsets.UTF_8);
-            int sdlSection = buildJson.indexOf("\\"sdl3\\"");
-            String version = orbis$jsonStringAfter(buildJson, "\\"version\\"", sdlSection);
-            String expected = orbis$jsonStringAfter(manifestJson, "\\"lib/libSDL3.so\\"", 0);
+            int sdlSection = buildJson.indexOf("\"sdl3\"");
+            String version = orbis$jsonStringAfter(buildJson, "\"version\"", sdlSection);
+            String expected = orbis$jsonStringAfter(manifestJson, "\"lib/libSDL3.so\"", 0);
             String actual = orbis$sha256(library);
             boolean matches = expected != null && expected.equalsIgnoreCase(actual);
             System.out.println("orbis-compat: SDL bundle identity: version=" + version
