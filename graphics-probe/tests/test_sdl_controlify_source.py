@@ -85,6 +85,7 @@ class ControlifySdlSourceTests(unittest.TestCase):
             result,
         )
         self.assertIn(".value('upstream', controlify_upstream)", result)
+        self.assertIn("Path(prepare_controlify_sdl_archive.__code__.co_filename)", result)
         self.assertIn("summary = {'sdl3': controlify_upstream['version'], 'source_sha256': controlify_upstream['sha256'],", result)
         for symbol in MODULE.CONTROLIFY_REQUIRED_SYMBOLS:
             self.assertIn(repr(symbol), result)
