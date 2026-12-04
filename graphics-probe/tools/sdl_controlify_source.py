@@ -131,8 +131,8 @@ def transform_sdl_recipe(source):
     replacements = (
         (
             "    audit['prx'] = str(orbis_prx.fself(tools, elf, arguments.paid))",
-            "    controlify_symbol_table = orbis_prx.readelf(elf, '--dyn-syms')\\n"
-            "    validate_controlify_exports(controlify_symbol_table)\\n"
+            "    controlify_symbol_table = orbis_prx.readelf(elf, '--dyn-syms')\n"
+            "    validate_controlify_exports(controlify_symbol_table)\n"
             "    audit['prx'] = str(orbis_prx.fself(tools, elf, arguments.paid))",
         ),
         (
