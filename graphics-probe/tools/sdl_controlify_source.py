@@ -1,0 +1,130 @@
+"""Pin the SDL source revision used by Controlify's FFM bindings.
+
+The SDL port repository still carries its original 3.4.12 recipe. This integration
+feeds that recipe the exact upstream SDL commit Controlify targets, without dirtying
+the independently pinned sdl-orbis repository.
+"""
+import hashlib
+import os
+import re
+import subprocess
+import tempfile
+from pathlib import Path
+
+
+SDL_REPOSITORY = "https://github.com/libsdl-org/SDL.git"
+SDL_REVISION = "fda4ece2775c80faf42e548c1631b4dd91b74469"
+CONTROLIFY_REQUIRED_SYMBOLS = (
+    "SDL_GamepadHasCapSense",
+    "SDL_GetAudioDeviceProperties",
+    "SDL_GetGamepadCapSense",
+    "SDL_GetJoystickSensorData",
+    "SDL_GetJoystickSensorDataRate",
+    "SDL_GetNumProperties",
+    "SDL_JoystickHasSensor",
+    "SDL_JoystickSensorEnabled",
+    "SDL_SetJoystickSensorEnabled",
+    "SDL_TryLockJoysticks",
+)
+
+
+def _git(directory, *arguments):
+    result = subprocess.run(
+        ["git", *map(str, arguments)],
+        cwd=directory,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return result.stdout.strip()
+
+
+def _sha256(path):
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as source:
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def prepare_controlify_sdl_archive(downloads, repository=SDL_REPOSITORY, revision=SDL_REVISION):
+    """Fetch one exact SDL commit and create a tar archive for pinned_archive.extract()."""
+    downloads = Path(downloads).resolve()
+    downloads.mkdir(parents=True, exist_ok=True)
+    if not re.fullmatch(r"[0-9a-f]{40}", revision):
+        raise ValueError("SDL source revision must be a full 40-character commit SHA")
+
+    short_revision = revision[:12]
+    filename = f"SDL3-controlify-{short_revision}.tar"
+    destination = downloads / filename
+
+    with tempfile.TemporaryDirectory(prefix=".sdl-controlify-", dir=downloads) as temporary:
+        checkout = Path(temporary) / "checkout"
+        checkout.mkdir()
+        _git(checkout, "init", "--quiet")
+        _git(checkout, "remote", "add", "origin", repository)
+        _git(checkout, "fetch", "--quiet", "--depth=1", "origin", revision)
+
+        fetched_revision = _git(checkout, "rev-parse", "FETCH_HEAD^{commit}")
+        if fetched_revision != revision:
+            raise ValueError(
+                f"Fetched SDL revision {fetched_revision}, expected pinned revision {revision}"
+            )
+
+        archive = Path(temporary) / filename
+        _git(
+            checkout,
+            "archive",
+            "--format=tar",
+            f"--prefix=SDL3-{short_revision}/",
+            f"--output={archive}",
+            revision,
+        )
+        archive_sha256 = _sha256(archive)
+        os.replace(archive, destination)
+
+    return {
+        "version": f"controlify-{short_revision}",
+        "url": f"https://github.com/libsdl-org/SDL/tree/{revision}",
+        "filename": filename,
+        "sha256": archive_sha256,
+    }
+
+
+def transform_sdl_recipe(source):
+    """Adapt the pinned sdl-orbis build recipe to use Controlify's exact SDL revision."""
+    text = source.decode("utf-8") if isinstance(source, bytes) else str(source)
+
+    replacements = (
+        (
+            "    arguments = parser.parse_args()\n",
+            "    arguments = parser.parse_args()\n"
+            "    controlify_upstream = prepare_controlify_sdl_archive(Path(arguments.downloads))\n",
+        ),
+        (
+            "pinned_archive.archive(UPSTREAM, Path(arguments.downloads), arguments.fetch)",
+            "pinned_archive.archive(controlify_upstream, Path(arguments.downloads), arguments.fetch)",
+        ),
+        (
+            ".value('cmake', cmake_version)\n             .value('arguments',",
+            ".value('cmake', cmake_version)\n"
+            "             .value('upstream', controlify_upstream)\n"
+            "             .value('arguments',",
+        ),
+        (
+            "required_c_exports=(required or ('SDL_Init', 'SDL_AttachVirtualJoystick')) +",
+            "required_c_exports=(required or ('SDL_Init', 'SDL_AttachVirtualJoystick', "
+            + ", ".join(repr(symbol) for symbol in CONTROLIFY_REQUIRED_SYMBOLS)
+            + ")) +",
+        ),
+    )
+
+    for original, replacement in replacements:
+        if text.count(original) != 1:
+            raise ValueError(
+                "Pinned sdl-orbis build recipe changed; expected exactly one occurrence of "
+                + repr(original)
+            )
+        text = text.replace(original, replacement, 1)
+
+    return text.encode("utf-8") if isinstance(source, bytes) else text
