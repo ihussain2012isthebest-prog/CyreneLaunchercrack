@@ -73,7 +73,7 @@ class ControlifySdlSourceTests(unittest.TestCase):
                                require_onload=False, required_c_exports=(required or ('SDL_Init', 'SDL_AttachVirtualJoystick')) + ('orbis_sdl_gamepad_update', 'orbis_sdl_gamepad_id'))
 """
         result = MODULE.transform_sdl_recipe(recipe)
-        compile(result, '<transformed-sdl-recipe>', 'exec')
+        compile('def main():\n' + result, '<transformed-sdl-recipe>', 'exec')
 
         self.assertIn(
             "controlify_upstream = prepare_controlify_sdl_archive(Path(arguments.downloads))",
