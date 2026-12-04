@@ -17,7 +17,7 @@ from email.utils import parsedate_to_datetime
 from urllib.error import HTTPError
 import urllib.request
 
-VERSION = "01.07"
+VERSION = "01.15"
 ROOT = Path(__file__).resolve().parents[1]
 GP = ROOT / 'graphics-probe'
 APP = ROOT / 'orbis-java-app'
@@ -616,7 +616,12 @@ def main():
             if args.command=='jdks':jdks(args,runner)
             if args.command=='build':fetch_jdks(args)
             if args.command=='native':native(args,runner)
-            if args.command in ('build','assets'):fetch_libraries(args);facades(args,runner)
+            if args.command in ('build','assets'):
+                fetch_libraries(args)
+                # Replace the older prebuilt SDL with the exact SDL source revision used by
+                # Controlify before assembling the Minecraft 26.3 graphics bundle.
+                script(runner,'sdl-controlify',GP/'tools/build_sdl3.py','--sdk',args.sdk,'--toolchain',args.toolchain,'--fetch')
+                facades(args,runner)
             if args.command in ('build','launcher','assets'):
                 launcher(args,runner)
                 if args.command != 'assets':record_components(args)
