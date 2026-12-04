@@ -106,6 +106,10 @@ def transform_sdl_recipe(source):
             "pinned_archive.archive(controlify_upstream, Path(arguments.downloads), arguments.fetch)",
         ),
         (
+            "summary = {'sdl3': UPSTREAM['version'], 'source_sha256': UPSTREAM['sha256'],",
+            "summary = {'sdl3': controlify_upstream['version'], 'source_sha256': controlify_upstream['sha256'],",
+        ),
+        (
             ".value('cmake', cmake_version)\n             .value('arguments',",
             ".value('cmake', cmake_version)\n"
             "             .value('upstream', controlify_upstream)\n"
