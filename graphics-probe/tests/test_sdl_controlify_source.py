@@ -63,7 +63,8 @@ class ControlifySdlSourceTests(unittest.TestCase):
     def test_recipe_transform_pins_source_and_requires_controlify_symbols(self):
         recipe = """    arguments = parser.parse_args()
     stamp = (orbis_prx.stamp_recipe(Stamp(out, 'sdl3'), tools)
-             .files(Path(__file__), Path(pinned_archive.__file__), HERE / 'PORT-PROVENANCE.json')
+             .files(Path(__file__), Path(pinned_archive.__file__), HERE / 'PORT-PROVENANCE.json',
+                    HERE / 'orbis_sdl_gamepad.c')
              .value('cmake', cmake_version)
              .value('arguments', vars(arguments)))
     source = pinned_archive.extract(pinned_archive.archive(UPSTREAM, Path(arguments.downloads), arguments.fetch),
