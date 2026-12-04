@@ -110,6 +110,10 @@ def transform_sdl_recipe(source):
             "summary = {'sdl3': controlify_upstream['version'], 'source_sha256': controlify_upstream['sha256'],",
         ),
         (
+            "Path(pinned_archive.__file__), HERE / 'PORT-PROVENANCE.json',",
+            "Path(pinned_archive.__file__), HERE / 'PORT-PROVENANCE.json', Path(prepare_controlify_sdl_archive.__code__.co_filename),",
+        ),
+        (
             ".value('cmake', cmake_version)\n             .value('arguments',",
             ".value('cmake', cmake_version)\n"
             "             .value('upstream', controlify_upstream)\n"
