@@ -8,4 +8,5 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: python3 -m unittest discover -s tools/tests -v
+      - run: python3 graphics-probe/tests/test_sdl_controlify_source.py
       - run: ./orbis --help
