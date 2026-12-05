@@ -243,10 +243,7 @@ final class LaunchPreparation {
             System.out.println("launcher: Controlify is disabled in this instance; automatic installation skipped");
             return;
         }
-        if (installedMods.ids().contains("controlify")) {
-            System.out.println("launcher: Controlify already installed for " + version.minecraft());
-            return;
-        }
+        Path installedControlify = installedMods.jarById().get("controlify");
 
         final String project = "DOUdJVEm"; // Controlify on Modrinth
         ModrinthClient client = new ModrinthClient(version.minecraft(), LoaderLaunch.modrinthLoaders(version.loader()));
@@ -256,6 +253,14 @@ final class LaunchPreparation {
                 .findFirst().orElse(null);
         if (stable == null)
             throw new IOException("No stable Controlify build is available for Minecraft " + version.minecraft());
+
+        // An installed Controlify may belong to a different Minecraft instance/version.
+        // Compare its verified file hash with the newest release published for this exact instance.
+        if (installedControlify != null
+                && ModrinthClient.sha1(Files.readAllBytes(installedControlify)).equals(stable.version().file().sha1())) {
+            System.out.println("launcher: Controlify already matches Minecraft " + version.minecraft());
+            return;
+        }
 
         ModInstaller installer = new ModInstaller(client, mods, Path.of(GRAPHICS_BUNDLE), builtIn);
         ModInstaller.Plan plan = installer.plan(project, "Controlify", stable.version());
