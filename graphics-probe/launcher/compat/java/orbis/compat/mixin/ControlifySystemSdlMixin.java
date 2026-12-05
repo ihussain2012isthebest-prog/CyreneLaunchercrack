@@ -13,6 +13,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
@@ -44,8 +46,8 @@ public abstract class ControlifySystemSdlMixin {
     }
 
     /**
-     * Report which SDL source revision and exact packaged bytes the game is loading.
-     * This distinguishes an out-of-date installed bundle from a bad native export table.
+     * Verify the deployed SDL bytes using the runtime manifest. build-info.json is intentionally
+     * excluded from the installed package as build-only metadata; graphics-bundle.json is retained.
      */
     private static void orbis$reportBundleIdentity(Path library, Path lwjglDirectory) {
         try {
@@ -55,22 +57,21 @@ public abstract class ControlifySystemSdlMixin {
                 System.err.println("orbis-compat: cannot resolve graphics bundle root from " + lwjglDirectory);
                 return;
             }
-            Path buildInfo = bundleRoot.resolve("build-info.json");
             Path manifest = bundleRoot.resolve("graphics-bundle.json");
-            if (!Files.isRegularFile(buildInfo) || !Files.isRegularFile(manifest)) {
-                System.err.println("orbis-compat: SDL bundle identity files are missing under " + bundleRoot);
+            if (!Files.isRegularFile(manifest)) {
+                System.err.println("orbis-compat: graphics-bundle.json is missing under " + bundleRoot);
                 return;
             }
-            String buildJson = new String(Files.readAllBytes(buildInfo), StandardCharsets.UTF_8);
             String manifestJson = new String(Files.readAllBytes(manifest), StandardCharsets.UTF_8);
-            int sdlSection = buildJson.indexOf("\"sdl3\"");
-            String version = orbis$jsonStringAfter(buildJson, "\"version\"", sdlSection);
             String expected = orbis$jsonStringAfter(manifestJson, "\"lib/libSDL3.so\"", 0);
             String actual = orbis$sha256(library);
             boolean matches = expected != null && expected.equalsIgnoreCase(actual);
-            System.out.println("orbis-compat: SDL bundle identity: version=" + version
-                    + " size=" + Files.size(library) + " sha256=" + actual
-                    + " manifest_sha256=" + expected + " manifest_match=" + matches);
+            System.out.println("orbis-compat: SDL bundle identity: size=" + Files.size(library)
+                    + " sha256=" + actual + " manifest_sha256=" + expected
+                    + " manifest_match=" + matches);
+            if (!matches) {
+                System.err.println("orbis-compat: loaded SDL3 does not match graphics-bundle.json");
+            }
         } catch (Throwable failure) {
             System.err.println("orbis-compat: cannot verify SDL bundle identity: " + failure);
         }
@@ -104,6 +105,125 @@ public abstract class ControlifySystemSdlMixin {
             result.append(hex);
         }
         return result.toString();
+    }
+
+    /**
+     * Controlify enables HIDAPI by default. This port reads the physical PS4 controller through
+     * the Orbis input bridge and presents it to SDL as a virtual joystick, so the desktop HIDAPI
+     * backends must stay off on this platform.
+     */
+    @ModifyArg(
+            method = "startSdl",
+            at = @At(value = "INVOKE",
+                    target = "Ldev/isxander/sdl/SdlHints;SDL_SetHint(Ljava/lang/String;Ljava/lang/String;)Z",
+                    ordinal = 1),
+            index = 1,
+            remap = false)
+    private static String orbis$disableUnsupportedHidapi(String requestedValue) {
+        System.out.println("orbis-compat: forcing SDL_JOYSTICK_HIDAPI=0 for Orbis virtual controller input");
+        return "0";
+    }
+
+    /** Log each hint name before Controlify crosses into the native SDL function. */
+    @ModifyArg(
+            method = "startSdl",
+            at = @At(value = "INVOKE",
+                    target = "Ldev/isxander/sdl/SdlHints;SDL_SetHint(Ljava/lang/String;Ljava/lang/String;)Z"),
+            index = 0,
+            remap = false)
+    private static String orbis$traceSdlHint(String name) {
+        System.out.println("orbis-compat: Controlify SDL hint: " + name);
+        return name;
+    }
+
+    @Inject(
+            method = "startSdl",
+            at = @At(value = "INVOKE",
+                    target = "Ldev/isxander/sdl/SdlHints;SDL_SetHint(Ljava/lang/String;Ljava/lang/String;)Z",
+                    shift = At.Shift.AFTER),
+            remap = false)
+    private static void orbis$afterSdlHint(CallbackInfo info) {
+        System.out.println("orbis-compat: Controlify SDL hint call returned");
+    }
+
+    @Inject(
+            method = "startSdl",
+            at = @At(value = "INVOKE",
+                    target = "Ldev/isxander/sdl/SdlHints;SDL_SetHintWithPriority(Ljava/lang/String;Ljava/lang/String;I)Z",
+                    shift = At.Shift.BEFORE),
+            remap = false)
+    private static void orbis$beforePriorityHint(CallbackInfo info) {
+        System.out.println("orbis-compat: Controlify SDL priority hint begin");
+    }
+
+    @Inject(
+            method = "startSdl",
+            at = @At(value = "INVOKE",
+                    target = "Ldev/isxander/sdl/SdlHints;SDL_SetHintWithPriority(Ljava/lang/String;Ljava/lang/String;I)Z",
+                    shift = At.Shift.AFTER),
+            remap = false)
+    private static void orbis$afterPriorityHint(CallbackInfo info) {
+        System.out.println("orbis-compat: Controlify SDL priority hint returned");
+    }
+
+    @Inject(
+            method = "startSdl",
+            at = @At(value = "INVOKE",
+                    target = "Ldev/isxander/sdl/SdlStdinc;SDL_unsetenv_unsafe(Ljava/lang/String;)I",
+                    shift = At.Shift.BEFORE),
+            remap = false)
+    private static void orbis$beforeEnvironmentUnset(CallbackInfo info) {
+        System.out.println("orbis-compat: Controlify SDL environment cleanup begin");
+    }
+
+    @Inject(
+            method = "startSdl",
+            at = @At(value = "INVOKE",
+                    target = "Ldev/isxander/sdl/SdlStdinc;SDL_unsetenv_unsafe(Ljava/lang/String;)I",
+                    shift = At.Shift.AFTER),
+            remap = false)
+    private static void orbis$afterEnvironmentUnset(CallbackInfo info) {
+        System.out.println("orbis-compat: Controlify SDL environment cleanup returned");
+    }
+
+    @Inject(
+            method = "startSdl",
+            at = @At(value = "INVOKE",
+                    target = "Ldev/isxander/sdl/SdlInit;SDL_Init(I)Z",
+                    shift = At.Shift.BEFORE),
+            remap = false)
+    private static void orbis$beforeSdlInit(CallbackInfo info) {
+        System.out.println("orbis-compat: Controlify SDL_Init joystick/gamepad/events begin");
+    }
+
+    @Inject(
+            method = "startSdl",
+            at = @At(value = "INVOKE",
+                    target = "Ldev/isxander/sdl/SdlInit;SDL_Init(I)Z",
+                    shift = At.Shift.AFTER),
+            remap = false)
+    private static void orbis$afterSdlInit(CallbackInfo info) {
+        System.out.println("orbis-compat: Controlify SDL_Init joystick/gamepad/events returned");
+    }
+
+    @Inject(
+            method = "startSdl",
+            at = @At(value = "INVOKE",
+                    target = "Ldev/isxander/sdl/SdlInit;SDL_InitSubSystem(I)Z",
+                    shift = At.Shift.BEFORE),
+            remap = false)
+    private static void orbis$beforeAudioInit(CallbackInfo info) {
+        System.out.println("orbis-compat: Controlify SDL audio subsystem init begin");
+    }
+
+    @Inject(
+            method = "startSdl",
+            at = @At(value = "INVOKE",
+                    target = "Ldev/isxander/sdl/SdlInit;SDL_InitSubSystem(I)Z",
+                    shift = At.Shift.AFTER),
+            remap = false)
+    private static void orbis$afterAudioInit(CallbackInfo info) {
+        System.out.println("orbis-compat: Controlify SDL audio subsystem init returned");
     }
 
     /** Ignore bundled desktop SDL binaries; Cyrene supplies the Orbis SDL3 PRX. */
