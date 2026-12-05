@@ -105,6 +105,15 @@ class ModrinthClient {
                 && versionLoaders.stream().anyMatch(loaders::contains);
     }
 
+    /** Newest published candidate for this exact Minecraft release and one of its usable loaders. */
+    static VersionInfo newestCompatible(List<VersionInfo> candidates, String gameVersion, List<String> loaders) {
+        return candidates.stream()
+                .filter(candidate -> supportsInstance(gameVersion, loaders,
+                        candidate.gameVersions(), candidate.loaders()))
+                .max((left, right) -> left.published().compareTo(right.published()))
+                .orElse(null);
+    }
+
     /**
      * Mods for this instance (its game version and loaders), or modpacks the launcher can install
      * (Fabric or Quilt, 1.14 to VersionStore.newest()).
