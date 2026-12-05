@@ -38,6 +38,8 @@ public final class LauncherLogicTest {
                 && LauncherScreen.consoleMode("base")[0].startsWith("PS4 ")
                 && LauncherScreen.consoleMode("")[0].contains("not reported"), "the runner's console mode is named");
         consoleModSettings();
+        modDiscovery();
+        modrinthCompatibility();
         scroller();
         packRules();
         packInstall();
@@ -196,6 +198,44 @@ public final class LauncherLogicTest {
         }
         check(!store.upgradeLwjgl(old), "an upgraded install is left alone");
         System.out.println("LWJGL upgrade migration passed");
+    }
+
+    /** Disabled JARs remain visible as a user choice, but do not satisfy active mod dependencies. */
+    private static void modDiscovery() throws IOException {
+        Path mods = Files.createTempDirectory("mods-discovery");
+        Files.write(mods.resolve("controlify-4.0.0-beta.1.jar.disabled"), testModJar("controlify", "4.0.0-beta.1"));
+        Files.write(mods.resolve("fabric-api.jar"), testModJar("fabric_api", "0.169.0"));
+
+        ModInspector.Installed found = ModInspector.installed(mods, java.util.Map.of("minecraft", "26.3"));
+        check(!found.ids().contains("controlify"), "a disabled Controlify JAR is not an enabled mod");
+        check(found.disabledIds().contains("controlify"), "a disabled Controlify JAR is detected to suppress auto-install");
+        check(found.ids().contains("fabric_api") && found.versions().get("fabric_api").equals("0.169.0"),
+                "enabled mods still provide dependency versions");
+        check(!found.versions().containsKey("controlify"), "disabled mods do not satisfy dependency versions");
+    }
+
+    /** Every auto-installed mod and dependency must declare the exact game release and a usable loader. */
+    private static void modrinthCompatibility() {
+        check(ModrinthClient.supportsInstance("26.3", List.of("fabric"),
+                List.of("26.3"), List.of("fabric")), "exact Minecraft and Fabric match accepted");
+        check(!ModrinthClient.supportsInstance("26.3", List.of("fabric"),
+                List.of("26.2"), List.of("fabric")), "different Minecraft release rejected");
+        check(!ModrinthClient.supportsInstance("26.3", List.of("fabric"),
+                List.of("26.3"), List.of("quilt")), "unsupported loader rejected");
+        check(ModrinthClient.supportsInstance("1.20.1", List.of("quilt", "fabric"),
+                List.of("1.20.1"), List.of("fabric")), "Quilt can use a Fabric mod build");
+    }
+
+    private static byte[] testModJar(String id, String version) throws IOException {
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        try (java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(bytes)) {
+            zip.putNextEntry(new java.util.zip.ZipEntry("fabric.mod.json"));
+            String metadata = "{\"schemaVersion\":1,\"id\":\"" + id + "\",\"name\":\"" + id
+                    + "\",\"version\":\"" + version + "\"}";
+            zip.write(metadata.getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+        }
+        return bytes.toByteArray();
     }
 
     /** Ixeris is switched off through its own per-platform keys; nothing else in its config changes. */
