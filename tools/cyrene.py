@@ -17,7 +17,7 @@ from email.utils import parsedate_to_datetime
 from urllib.error import HTTPError
 import urllib.request
 
-VERSION = "01.17"
+VERSION = "01.18"
 ROOT = Path(__file__).resolve().parents[1]
 GP = ROOT / 'graphics-probe'
 APP = ROOT / 'orbis-java-app'
