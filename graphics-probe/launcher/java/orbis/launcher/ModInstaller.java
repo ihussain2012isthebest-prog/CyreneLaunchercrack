@@ -58,6 +58,16 @@ class ModInstaller {
 
     /** pinned: the version to install (chosen on the Versions tab), or null for the newest that fits. */
     Plan plan(String projectId, String title, ModrinthClient.Version pinned) throws IOException {
+        return plan(projectId, title, pinned, false);
+    }
+
+    /** For launcher-managed mods, refresh required dependencies to builds for this exact instance. */
+    Plan planForInstance(String projectId, String title, ModrinthClient.Version pinned) throws IOException {
+        return plan(projectId, title, pinned, true);
+    }
+
+    private Plan plan(String projectId, String title, ModrinthClient.Version pinned,
+                      boolean refreshExistingDependencies) throws IOException {
         ModInspector.Installed installed = ModInspector.installed(modsDir, builtInVersions);
         // Versions present once the plan is installed: installed mods, then each planned entry.
         Map<String, String> versions = new HashMap<>(installed.versions());
@@ -85,8 +95,15 @@ class ModInstaller {
         for (int i = 0; i < entries.size(); i++) {
             for (ModrinthClient.Dependency d : entries.get(i).version().dependencies()) {
                 if (!d.type().equals("required") || !visited.add(d.projectId())) continue;
+                if (!refreshExistingDependencies && missingIds(entries, versions).isEmpty()) break;
                 Entry dep = choose(d.projectId(), modrinth.title(d.projectId()), versions, blockers);
-                if (dep != null) addOrUpdateDependency(dep, installed, entries, versions, warnings);
+                if (dep != null) {
+                    if (refreshExistingDependencies) {
+                        addOrUpdateDependency(dep, installed, entries, versions, warnings);
+                    } else if (!versions.keySet().containsAll(dep.info().provides())) {
+                        add(dep, entries, versions);
+                    }
+                }
             }
         }
         for (String id : missingIds(entries, versions)) {
