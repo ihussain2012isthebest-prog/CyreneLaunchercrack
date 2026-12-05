@@ -248,27 +248,28 @@ final class LaunchPreparation {
         final String project = "DOUdJVEm"; // Controlify on Modrinth
         ModrinthClient client = new ModrinthClient(version.minecraft(), LoaderLaunch.modrinthLoaders(version.loader()));
         List<ModrinthClient.VersionInfo> versions = client.projectVersions(project, ModrinthClient.Type.MOD, true);
-        ModrinthClient.VersionInfo stable = versions.stream()
-                .filter(candidate -> "release".equalsIgnoreCase(candidate.type()))
-                .findFirst().orElse(null);
-        if (stable == null)
-            throw new IOException("No stable Controlify build is available for Minecraft " + version.minecraft());
+        ModrinthClient.VersionInfo selected = ModrinthClient.newestCompatible(
+                versions, version.minecraft(), client.loaders());
+        if (selected == null)
+            throw new IOException("No compatible Controlify build is available for Minecraft " + version.minecraft());
 
         // An installed Controlify may belong to a different Minecraft instance/version.
-        // Compare its verified file hash with the newest release published for this exact instance.
+        // Compare its verified file hash with the newest compatible build, including beta releases.
         if (installedControlify != null
-                && ModrinthClient.sha1(Files.readAllBytes(installedControlify)).equals(stable.version().file().sha1())) {
-            System.out.println("launcher: Controlify already matches Minecraft " + version.minecraft());
+                && ModrinthClient.sha1(Files.readAllBytes(installedControlify)).equals(selected.version().file().sha1())) {
+            System.out.println("launcher: Controlify already matches Minecraft " + version.minecraft()
+                    + " (" + selected.number() + ")");
             return;
         }
 
         ModInstaller installer = new ModInstaller(client, mods, Path.of(GRAPHICS_BUNDLE), builtIn);
-        ModInstaller.Plan plan = installer.planForInstance(project, "Controlify", stable.version());
+        ModInstaller.Plan plan = installer.planForInstance(project, "Controlify", selected.version());
         if (!plan.installable())
             throw new IOException("Cannot install PS4 controller support: " + String.join("; ", plan.blockers()));
         installer.install(plan);
-        System.out.println("launcher: installed Controlify " + stable.number() + " and "
-                + (plan.entries().size() - 1) + " required dependency file(s) for the PS4 controller");
+        System.out.println("launcher: installed Controlify " + selected.number() + " for Minecraft "
+                + version.minecraft() + " and " + (plan.entries().size() - 1)
+                + " required dependency file(s) for the PS4 controller");
     }
 
     /**
