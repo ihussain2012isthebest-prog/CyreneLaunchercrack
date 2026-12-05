@@ -1,5 +1,6 @@
 package orbis.compat.sdl;
 
+import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
 import java.lang.foreign.MemorySegment;
@@ -7,6 +8,7 @@ import java.lang.foreign.SymbolLookup;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
 import java.lang.reflect.Method;
+import java.nio.file.Path;
 import java.util.Optional;
 
 /**
@@ -23,6 +25,7 @@ public final class SdlGamepad {
         0, 0, 0, 0, 0, 0x100000};
 
     private static MethodHandle update, error, attachedId;
+    private static SymbolLookup sdlLibrary;
     private static String lastReport = "";
     private static Method read;
     private static int retry;
@@ -34,31 +37,47 @@ public final class SdlGamepad {
 
     private SdlGamepad() {}
 
-    /** Called before Controlify polls SDL. Until Controlify has loaded libSDL3, looks again now and then. */
+    /** Called before Controlify polls SDL. Resolves symbols from the same explicit library file Controlify loaded. */
     @SuppressWarnings("restricted")   // native access is the point; the runtime allows it for the game
     public static void tick(ClassLoader game) throws Throwable {
         if (update == null) {
             if (retry-- > 0) return;
             retry = 100;
-            // libSDL3 is loaded by Controlify through System.loadLibrary in the game's loader, as this class is.
-            Optional<MemorySegment> symbol = SymbolLookup.loaderLookup().find("orbis_sdl_gamepad_update");
-            if (symbol.isEmpty()) {
-                if (!lookupFailureReported) {
-                    lookupFailureReported = true;
-                    System.err.println("orbis-compat: SDL3 is loaded, but its orbis_sdl_gamepad_update symbol "
-                            + "is not visible to the compatibility mod class loader");
+
+            if (sdlLibrary == null) {
+                String explicitLibrary = System.getProperty("dev.isxander.sdl.library");
+                if (explicitLibrary == null || explicitLibrary.isBlank()) {
+                    // Fallback for configurations which really did load SDL with System.loadLibrary.
+                    sdlLibrary = SymbolLookup.loaderLookup();
+                } else {
+                    try {
+                        // Controlify's FFM backend uses libraryLookup(path, Arena.global()) when this
+                        // property is set. loaderLookup() cannot see those handle-scoped symbols.
+                        sdlLibrary = SymbolLookup.libraryLookup(Path.of(explicitLibrary), Arena.global());
+                        System.out.println("orbis-compat: opening SDL symbols from explicit library path: "
+                                + explicitLibrary);
+                    } catch (Exception | LinkageError failure) {
+                        reportLookupFailure("could not open the configured SDL library: " + failure);
+                        return;
+                    }
                 }
+            }
+
+            Optional<MemorySegment> symbol = sdlLibrary.find("orbis_sdl_gamepad_update");
+            Optional<MemorySegment> errorSymbol = sdlLibrary.find("SDL_GetError");
+            Optional<MemorySegment> idSymbol = sdlLibrary.find("orbis_sdl_gamepad_id");
+            if (symbol.isEmpty() || errorSymbol.isEmpty() || idSymbol.isEmpty()) {
+                reportLookupFailure("the SDL library does not expose all required Orbis gamepad symbols");
                 return;
             }
+
             read = Class.forName("orbis.graphics.Gamepad", true, game).getMethod("read", int[].class);
-            update = Linker.nativeLinker().downcallHandle(symbol.get(), FunctionDescriptor.of(ValueLayout.JAVA_BOOLEAN,
+            Linker linker = Linker.nativeLinker();
+            update = linker.downcallHandle(symbol.get(), FunctionDescriptor.of(ValueLayout.JAVA_BOOLEAN,
                     ValueLayout.JAVA_BOOLEAN, ValueLayout.JAVA_INT, ValueLayout.JAVA_SHORT, ValueLayout.JAVA_SHORT,
                     ValueLayout.JAVA_SHORT, ValueLayout.JAVA_SHORT, ValueLayout.JAVA_SHORT, ValueLayout.JAVA_SHORT));
-            SymbolLookup sdl = SymbolLookup.loaderLookup();
-            error = Linker.nativeLinker().downcallHandle(sdl.find("SDL_GetError").orElseThrow(),
-                    FunctionDescriptor.of(ValueLayout.ADDRESS));
-            attachedId = Linker.nativeLinker().downcallHandle(sdl.find("orbis_sdl_gamepad_id").orElseThrow(),
-                    FunctionDescriptor.of(ValueLayout.JAVA_INT));
+            error = linker.downcallHandle(errorSymbol.get(), FunctionDescriptor.of(ValueLayout.ADDRESS));
+            attachedId = linker.downcallHandle(idSymbol.get(), FunctionDescriptor.of(ValueLayout.JAVA_INT));
             System.out.println("orbis-compat: the controller feeds SDL for Controlify");
         }
         boolean connected = (Boolean) read.invoke(null, (Object) state);
@@ -87,6 +106,13 @@ public final class SdlGamepad {
         }
     }
 
+    private static void reportLookupFailure(String message) {
+        if (!lookupFailureReported) {
+            lookupFailureReported = true;
+            System.err.println("orbis-compat: SDL controller symbol lookup failed: " + message);
+        }
+    }
+
     @SuppressWarnings("restricted")   // SDL_GetError returns a C string of unknown length
     private static String sdlError() throws Throwable {
         MemorySegment message = (MemorySegment) error.invokeExact();
@@ -99,7 +125,7 @@ public final class SdlGamepad {
         return (short) Math.max(-32768, Math.min(32767, (raw - 128) * 257));
     }
 
-    /** 0..255 as SDL's 0..32767. */
+    /** 0..255 as 0..32767. */
     static short trigger(int raw, boolean connected) {
         if (!connected) return 0;
         return (short) Math.min(32767, Math.max(0, raw) * 32767 / 255);
