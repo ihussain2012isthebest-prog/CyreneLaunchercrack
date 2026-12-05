@@ -98,6 +98,13 @@ class ModrinthClient {
     String gameVersion() { return gameVersion; }
     List<String> loaders() { return loaders; }
 
+    /** True only when a published mod version declares this exact game release and a loader this instance can load. */
+    static boolean supportsInstance(String gameVersion, List<String> loaders,
+                                    List<String> versionGameVersions, List<String> versionLoaders) {
+        return versionGameVersions.contains(gameVersion)
+                && versionLoaders.stream().anyMatch(loaders::contains);
+    }
+
     /**
      * Mods for this instance (its game version and loaders), or modpacks the launcher can install
      * (Fabric or Quilt, 1.14 to VersionStore.newest()).
@@ -191,9 +198,15 @@ class ModrinthClient {
                 if (dep.has("project_id") && !dep.get("project_id").isJsonNull())
                     dependencies.add(new Dependency(str(dep, "project_id"), str(dep, "dependency_type")));
             }
+            List<String> versionGameVersions = strings(v, "game_versions");
+            List<String> versionLoaders = strings(v, "loaders");
+            if (compatible && type == Type.MOD
+                    && !supportsInstance(gameVersion, loaders, versionGameVersions, versionLoaders)) {
+                continue;
+            }
             out.add(new VersionInfo(str(v, "id"), str(v, "project_id"), str(v, "name"), str(v, "version_number"),
                     str(v, "version_type"), str(v, "date_published"), number(v, "downloads"),
-                    strings(v, "game_versions"), strings(v, "loaders"), file, dependencies));
+                    versionGameVersions, versionLoaders, file, dependencies));
         }
         return out;
     }
