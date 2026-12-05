@@ -224,6 +224,25 @@ public final class LauncherLogicTest {
                 List.of("26.3"), List.of("quilt")), "unsupported loader rejected");
         check(ModrinthClient.supportsInstance("1.20.1", List.of("quilt", "fabric"),
                 List.of("1.20.1"), List.of("fabric")), "Quilt can use a Fabric mod build");
+
+        ModrinthClient.ModFile stableFile = new ModrinthClient.ModFile("https://example.invalid/stable.jar",
+                "controlify-3.5.3.jar", "a".repeat(40), 1);
+        ModrinthClient.ModFile betaFile = new ModrinthClient.ModFile("https://example.invalid/beta.jar",
+                "controlify-4.0.0-beta.1.jar", "b".repeat(40), 1);
+        ModrinthClient.VersionInfo stable = new ModrinthClient.VersionInfo("stable", "controlify", "Controlify",
+                "3.5.3+mc26.3", "release", "2026-09-23T00:00:00Z", 1000,
+                List.of("26.3"), List.of("fabric"), stableFile, List.of());
+        ModrinthClient.VersionInfo beta = new ModrinthClient.VersionInfo("beta", "controlify", "Controlify",
+                "4.0.0-beta.1+mc26.3", "beta", "2026-11-26T00:00:00Z", 100,
+                List.of("26.3"), List.of("fabric"), betaFile, List.of());
+        ModrinthClient.VersionInfo wrongGame = new ModrinthClient.VersionInfo("wrong", "controlify", "Controlify",
+                "4.1.0-beta+mc26.2", "beta", "2026-12-04T00:00:00Z", 100,
+                List.of("26.2"), List.of("fabric"), betaFile, List.of());
+        ModrinthClient.VersionInfo selected = ModrinthClient.newestCompatible(
+                List.of(stable, beta, wrongGame), "26.3", List.of("fabric"));
+        check(selected == beta, "newer compatible Controlify beta is selected over an older stable release");
+        check(ModrinthClient.newestCompatible(List.of(wrongGame), "26.3", List.of("fabric")) == null,
+                "a newer build for another Minecraft release is rejected");
     }
 
     private static byte[] testModJar(String id, String version) throws IOException {
