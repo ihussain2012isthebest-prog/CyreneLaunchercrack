@@ -263,7 +263,7 @@ final class LaunchPreparation {
         }
 
         ModInstaller installer = new ModInstaller(client, mods, Path.of(GRAPHICS_BUNDLE), builtIn);
-        ModInstaller.Plan plan = installer.plan(project, "Controlify", stable.version());
+        ModInstaller.Plan plan = installer.planForInstance(project, "Controlify", stable.version());
         if (!plan.installable())
             throw new IOException("Cannot install PS4 controller support: " + String.join("; ", plan.blockers()));
         installer.install(plan);
