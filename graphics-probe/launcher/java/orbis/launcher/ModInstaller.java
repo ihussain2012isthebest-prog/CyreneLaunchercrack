@@ -85,9 +85,8 @@ class ModInstaller {
         for (int i = 0; i < entries.size(); i++) {
             for (ModrinthClient.Dependency d : entries.get(i).version().dependencies()) {
                 if (!d.type().equals("required") || !visited.add(d.projectId())) continue;
-                if (missingIds(entries, versions).isEmpty()) break;
                 Entry dep = choose(d.projectId(), modrinth.title(d.projectId()), versions, blockers);
-                if (dep != null && !versions.keySet().containsAll(dep.info().provides())) add(dep, entries, versions);
+                if (dep != null) addOrUpdateDependency(dep, installed, entries, versions, warnings);
             }
         }
         for (String id : missingIds(entries, versions)) {
@@ -153,6 +152,29 @@ class ModInstaller {
     private static void add(Entry entry, List<Entry> entries, Map<String, String> versions) {
         entries.add(entry);
         versions.putAll(entry.info().versions());
+    }
+
+    /** Adds a missing dependency or replaces its installed JAR when it is not the exact compatible build. */
+    private static void addOrUpdateDependency(Entry dependency, ModInspector.Installed installed,
+                                              List<Entry> entries, Map<String, String> versions,
+                                              List<String> warnings) throws IOException {
+        String id = dependency.info().id();
+        if (entries.stream().anyMatch(entry -> entry.info().id().equals(id))) return;
+
+        Path current = installed.jarById().get(id);
+        if (current != null) {
+            if (ModrinthClient.sha1(Files.readAllBytes(current)).equals(dependency.version().file().sha1())) {
+                return;
+            }
+            dependency = new Entry(dependency.title(), dependency.version(), dependency.info(),
+                    dependency.data(), current);
+            warnings.add("Updates the installed dependency " + current.getFileName()
+                    + " to " + dependency.version().file().filename() + ".");
+        } else if (versions.keySet().containsAll(dependency.info().provides())) {
+            // Another installed mod already supplies every ID this dependency provides.
+            return;
+        }
+        add(dependency, entries, versions);
     }
 
     private static Set<String> missingIds(List<Entry> entries, Map<String, String> versions) {
