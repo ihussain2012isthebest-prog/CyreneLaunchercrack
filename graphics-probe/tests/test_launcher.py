@@ -59,7 +59,13 @@ def main():
     sdl_gamepad = (ROOT / 'launcher/compat/java22/orbis/compat/sdl/SdlGamepad.java').read_text()
     if '0, 0, 0, 0, 0, 0x100000};' not in sdl_gamepad:
         raise AssertionError('DualShock 4 touchpad bit is not mapped to SDL_GAMEPAD_BUTTON_TOUCHPAD')
-    if 'orbis_sdl_gamepad_update' not in sdl_gamepad or 'not visible to the compatibility mod class loader' not in sdl_gamepad:
+    if 'orbis_sdl_gamepad_update' not in sdl_gamepad:
+        raise AssertionError('SDL bridge update entry point is not referenced')
+    if 'SymbolLookup.libraryLookup(Path.of(explicitLibrary), Arena.global())' not in sdl_gamepad:
+        raise AssertionError('SDL bridge does not use the explicit library handle')
+    if 'sdlLibrary.find("orbis_sdl_gamepad_update")' not in sdl_gamepad:
+        raise AssertionError('SDL bridge does not resolve its update entry point from the selected library')
+    if 'SDL controller symbol lookup failed' not in sdl_gamepad:
         raise AssertionError('SDL bridge lookup failure is not reported')
     feed = (ROOT / 'launcher/compat/java/orbis/compat/GamepadFeed.java').read_text()
     if 'Controlify SDL controller tick reached' not in feed:
