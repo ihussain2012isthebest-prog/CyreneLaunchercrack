@@ -55,20 +55,30 @@ final class ModInspector {
     }
 
     /** The installed mods: each JAR's own id, and every id they provide (nested JARs, built-ins). */
-    record Installed(Map<String, Path> jarById, Set<String> ids, Map<String, String> versions) {}
+    record Installed(Map<String, Path> jarById, Set<String> ids, Map<String, String> versions, Set<String> disabledIds) {}
 
     /** builtIn: versions of the ids no mod provides (minecraft, fabricloader, java). */
     static Installed installed(Path modsDir, Map<String, String> builtIn) {
         Map<String, Path> jars = new HashMap<>();
         Set<String> ids = new LinkedHashSet<>(BUILT_IN);
+        Set<String> disabledIds = new LinkedHashSet<>();
         Map<String, String> versions = new HashMap<>(builtIn);
-        try (DirectoryStream<Path> mods = Files.newDirectoryStream(modsDir, "*.jar")) {
+        try (DirectoryStream<Path> mods = Files.newDirectoryStream(modsDir)) {
             for (Path mod : mods) {
+                String filename = mod.getFileName().toString();
+                boolean disabled = filename.endsWith(".jar.disabled");
+                if (!disabled && !filename.endsWith(".jar")) continue;
                 try {
                     ModInfo info = inspect(Files.readAllBytes(mod));
-                    ids.addAll(info.provides());
-                    versions.putAll(info.versions());
-                    if (info.id() != null) jars.put(info.id(), mod);
+                    if (disabled) {
+                        // Keep disabled mods separate: they must not satisfy dependencies, but
+                        // their presence records the user's choice and prevents auto-installing them.
+                        disabledIds.addAll(info.provides());
+                    } else {
+                        ids.addAll(info.provides());
+                        versions.putAll(info.versions());
+                        if (info.id() != null) jars.put(info.id(), mod);
+                    }
                 } catch (IOException | RuntimeException unreadable) {
                     // a broken JAR provides nothing
                 }
@@ -76,7 +86,7 @@ final class ModInspector {
         } catch (IOException missing) {
             // no mods folder yet
         }
-        return new Installed(jars, ids, versions);
+        return new Installed(jars, ids, versions, disabledIds);
     }
 
     /** What the Mods page shows about an installed JAR; icon holds the image bytes, or null. */
