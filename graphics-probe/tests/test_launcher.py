@@ -78,9 +78,26 @@ def main():
     feed_mixin = (ROOT / 'launcher/compat/java/orbis/compat/mixin/ControlifySdlFeedMixin.java').read_text()
     if 'dev.isxander.controlify.impl.controllermanager.SDLControllerBackend' not in feed_mixin or 'pollEvents' not in feed_mixin:
         raise AssertionError('Controlify 4 SDL event polling hook is not configured')
+    hints_mixin = (ROOT / 'launcher/compat/java/orbis/compat/mixin/ControlifySdlHintsMixin.java').read_text()
+    if 'dev.isxander.sdl.ffm.SdlFfmHints' not in hints_mixin:
+        raise AssertionError('Controlify SDL hints FFM compatibility target is not configured')
+    for hint in ('SDL_JOYSTICK_GAMEINPUT', 'SDL_JOYSTICK_HIDAPI', 'SDL_JOYSTICK_ENHANCED_REPORTS',
+                 'SDL_JOYSTICK_HIDAPI_STEAM', 'SDL_JOYSTICK_ROG_CHAKRAM',
+                 'SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS', 'SDL_JOYSTICK_LINUX_DEADZONES'):
+        if f'"{hint}"' not in hints_mixin:
+            raise AssertionError(f'Orbis SDL startup does not skip unused Controlify hint {hint}')
+    if 'SDL_GAMECONTROLLER_IGNORE_DEVICES' not in hints_mixin or 'result.setReturnValue(true)' not in hints_mixin:
+        raise AssertionError('Orbis SDL startup does not skip the optional Steam device filter')
+    environment_mixin = (ROOT / 'launcher/compat/java/orbis/compat/mixin/ControlifySdlEnvironmentMixin.java').read_text()
+    if 'dev.isxander.sdl.ffm.SdlFfmStdinc' not in environment_mixin:
+        raise AssertionError('Controlify SDL environment FFM compatibility target is not configured')
+    if 'SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD' not in environment_mixin:
+        raise AssertionError('Orbis SDL startup does not skip the unused Steam environment cleanup')
     mixin_config = json.loads((ROOT / 'launcher/compat/resources/orbis_compat.mixins.json').read_text())
-    if 'ControlifySystemSdlMixin' not in mixin_config.get('mixins', []):
-        raise AssertionError('Controlify system-SDL fallback mixin is not registered')
+    for mixin in ('ControlifySdlFeedMixin', 'ControlifySdlHintsMixin',
+                  'ControlifySdlEnvironmentMixin', 'ControlifySystemSdlMixin'):
+        if mixin not in mixin_config.get('mixins', []):
+            raise AssertionError(f'{mixin} is not registered in the compatibility mixin config')
     with tempfile.TemporaryDirectory() as tmp:
         (Path(tmp) / 'orbis/launcher').mkdir(parents=True)
         (Path(tmp) / 'orbis/launcher/orbis-compat.jar').write_bytes((ROOT / 'build/launcher/orbis-compat.jar').read_bytes())
