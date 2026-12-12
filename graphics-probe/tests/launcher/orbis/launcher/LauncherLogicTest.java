@@ -30,6 +30,7 @@ public final class LauncherLogicTest {
         runtimeSelection();
         installedBootstrap();
         ownershipAndAssets();
+        offlineVersionSelection();
         runtimeDownload();
         instanceArguments();
         skinFaces();
@@ -541,6 +542,51 @@ public final class LauncherLogicTest {
         check(built.contains("--width"), "unrelated arguments are kept");
         List<String> builtIn = List.of(LaunchArguments.build(configured, instance, new AccountStore.Session("Tester", "0123456789abcdef0123456789abcdef", "token", "msa", "", "")));
         check(builtIn.get(builtIn.indexOf("--assetsDir") + 1).equals("/elsewhere"), "the built-in profile keeps its own");
+    }
+
+    /** A local offline profile can create an older mod-compatible Minecraft instance without MSA. */
+    private static void offlineVersionSelection() throws Exception {
+        Path root = Files.createTempDirectory("offline-version-selection");
+        Path runner = Files.createDirectories(root.resolve("runner"));
+        Path game = Files.createDirectories(root.resolve("game/mods"));
+        Files.writeString(runner.resolve("jvm-options.txt"), "-Xms1024m\\n-Xmx1024m\\n-Dorbis.graphics.arenaMib=1536\\n");
+        Files.writeString(runner.resolve("runner.conf"), "java_home=" + root.resolve("jdk") + "\\njar=" + root.resolve("target.jar")
+                + "\\nworking_directory=" + root.resolve("game") + "\\noutput_log=" + root.resolve("out.log")
+                + "\\ntemporary_directory=" + runner.resolve("tmp") + "\\ndebug=true\\ndisplay=gpu\\n");
+        Path metadata = Files.writeString(root.resolve("version.json"),
+                "{\\"id\\":\\"orbis-launcher\\",\\"mainClass\\":\\"orbis.launcher.Launcher\\",\\"libraries\\":[]}");
+        System.setProperty("orbis.launcher.home", root.resolve("home").toString());
+        System.setProperty("orbis.runner.root", runner.toString());
+        System.setProperty("orbis.launcher.gameMetadata", metadata.toString());
+        System.setProperty("user.dir", root.resolve("game").toString());
+
+        LauncherConfig config = LauncherConfig.load();
+        AccountStore accounts = new AccountStore(config.home, config.runnerRoot);
+        AccountStore.Account offline = accounts.putOffline("LocalPlayer");
+        accounts.selectDefault(offline.id());
+        check(!accounts.hasOwnedMinecraft(), "offline account does not pretend to be an owned Microsoft account");
+
+        Random random = new Random(1); // first catalog and install outcomes are deterministic successes
+        FakePacks packs = new FakePacks(random);
+        FakeModrinth modrinth = new FakeModrinth(random, packs);
+        TestScreen screen = new TestScreen(config, new HeadlessRenderer(), modrinth,
+                new FakeInstaller(modrinth, game, random), random, packs);
+
+        // Open New instance -> Minecraft versions -> first offered older release.
+        screen.apply("", List.of(Input.Action.RIGHT, Input.Action.DOWN, Input.Action.DOWN,
+                Input.Action.DOWN, Input.Action.CONFIRM));
+        screen.apply("", List.of(Input.Action.CONFIRM));
+        waitScreen(screen);
+        screen.apply("", List.of(Input.Action.DOWN));
+        screen.apply("", List.of(Input.Action.CONFIRM));
+        screen.apply("", List.of(Input.Action.CONFIRM)); // accept the suggested instance name
+        waitScreen(screen);
+
+        check(config.instances.list().size() == 2, "offline account can create a new Minecraft instance");
+        VersionStore.Installed created = config.installed(config.selectedInstance());
+        check(created != null && created.minecraft().equals("1.20.4"),
+                "the offline instance receives the selected older Minecraft version");
+        check(screen.installs == 1, "the selected game version was installed exactly once");
     }
 
     private static VersionStore.Installed installed(String minecraft, int required) {
