@@ -549,12 +549,12 @@ public final class LauncherLogicTest {
         Path root = Files.createTempDirectory("offline-version-selection");
         Path runner = Files.createDirectories(root.resolve("runner"));
         Path game = Files.createDirectories(root.resolve("game/mods"));
-        Files.writeString(runner.resolve("jvm-options.txt"), "-Xms1024m\\n-Xmx1024m\\n-Dorbis.graphics.arenaMib=1536\\n");
-        Files.writeString(runner.resolve("runner.conf"), "java_home=" + root.resolve("jdk") + "\\njar=" + root.resolve("target.jar")
-                + "\\nworking_directory=" + root.resolve("game") + "\\noutput_log=" + root.resolve("out.log")
-                + "\\ntemporary_directory=" + runner.resolve("tmp") + "\\ndebug=true\\ndisplay=gpu\\n");
+        Files.writeString(runner.resolve("jvm-options.txt"), "-Xms1024m\n-Xmx1024m\n-Dorbis.graphics.arenaMib=1536\n");
+        Files.writeString(runner.resolve("runner.conf"), "java_home=" + root.resolve("jdk") + "\njar=" + root.resolve("target.jar")
+                + "\nworking_directory=" + root.resolve("game") + "\noutput_log=" + root.resolve("out.log")
+                + "\ntemporary_directory=" + runner.resolve("tmp") + "\ndebug=true\ndisplay=gpu\n");
         Path metadata = Files.writeString(root.resolve("version.json"),
-                "{\\"id\\":\\"orbis-launcher\\",\\"mainClass\\":\\"orbis.launcher.Launcher\\",\\"libraries\\":[]}");
+                "{\"id\":\"orbis-launcher\",\"mainClass\":\"orbis.launcher.Launcher\",\"libraries\":[]}");
         System.setProperty("orbis.launcher.home", root.resolve("home").toString());
         System.setProperty("orbis.runner.root", runner.toString());
         System.setProperty("orbis.launcher.gameMetadata", metadata.toString());
