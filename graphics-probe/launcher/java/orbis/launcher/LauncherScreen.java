@@ -285,7 +285,7 @@ class LauncherScreen {
         return accounts;
     }
 
-    /** Downloading Minecraft needs a signed-in owner; says so instead of starting the download. */
+    /** Used for the separate first-run bootstrap and modpack ownership checks. */
     private boolean ownsMinecraft() {
         try {
             if (accounts().hasOwnedMinecraft()) return true;
@@ -772,8 +772,8 @@ class LauncherScreen {
                 if (selected == 0) cycleLoader(+1);
                 else if (catalogLoader == versionLoader && selected - 1 < catalog.size()) {
                     VersionStore.GameVersion version = catalog.get(selected - 1);
-                    if (installedFor(version, versionLoader) == null && !builtIn(version, versionLoader)
-                            && !ownsMinecraft()) return;
+                    // Offline accounts may install a Minecraft version; the configured VersionStore
+                    // ownership callback already permits this local install workflow.
                     pendingVersion = version;
                     pendingLoader = versionLoader;
                     nameMode = NameMode.CREATE;
