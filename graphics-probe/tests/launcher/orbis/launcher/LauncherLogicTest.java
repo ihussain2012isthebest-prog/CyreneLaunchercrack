@@ -499,7 +499,7 @@ public final class LauncherLogicTest {
         AccountStore accounts = new AccountStore(root.resolve("home"), Files.createDirectories(root.resolve("runner")));
         check(accounts.list().isEmpty(), "a fresh launcher does not create a user");
         check(accounts.defaultAccount() == null, "a fresh launcher has no default account");
-        check(!accounts.hasOwnedMinecraft(), "a fresh launcher asks for an account before installing");
+        check(!accounts.hasOwnedMinecraft(), "a fresh account store has no saved Microsoft owner");
         try {
             accounts.putMicrosoft("ffffffffffffffffffffffffffffffff", "TooLarge", "client", "x".repeat(20000));
             check(false, "oversized credentials must be rejected");
